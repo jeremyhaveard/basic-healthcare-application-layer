@@ -9,6 +9,7 @@ import tempfile
 
 # Test deployment - Version 2.0 - Updated for new deployment
 
+
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
 @app.route(route="upload", methods=["POST"])

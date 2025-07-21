@@ -8,7 +8,7 @@ import {
   id = "/subscriptions/82ba81d8-2ee1-4c98-87ce-dc378bef4592/resourceGroups/healthcare-content-rg"
 }
 
-# Import existing storage account
+# Import existing storage account 2
 import {
   to = azurerm_storage_account.healthcare_storage
   id = "/subscriptions/82ba81d8-2ee1-4c98-87ce-dc378bef4592/resourceGroups/healthcare-content-rg/providers/Microsoft.Storage/storageAccounts/healthcarestorefv0vlbg2"
