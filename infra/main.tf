@@ -169,7 +169,7 @@ resource "azurerm_api_management" "healthcare_apim" {
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   publisher_name      = "Healthcare Organization"
   publisher_email     = "admin@healthcare.local"
-  sku_name            = "Consumption_0"
+  sku_name            = "Developer_1"
 
   tags = {
     Environment = var.environment
