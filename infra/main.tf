@@ -61,7 +61,6 @@ resource "azurerm_resource_group" "healthcare_rg" {
   }
 
   lifecycle {
-    prevent_destroy = true
     ignore_changes = [
       tags["CreatedOn"],
       tags["LastModified"]
@@ -84,7 +83,6 @@ resource "azurerm_storage_account" "healthcare_storage" {
   }
 
   lifecycle {
-    prevent_destroy = true
     ignore_changes = [
       tags["CreatedOn"],
       tags["LastModified"]
@@ -97,10 +95,6 @@ resource "azurerm_storage_container" "healthcare_container" {
   name                  = "healthcare-files"
   storage_account_name  = azurerm_storage_account.healthcare_storage.name
   container_access_type = "private"
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 # Create new Azure Service Plan
