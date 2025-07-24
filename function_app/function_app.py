@@ -5,6 +5,7 @@ from azure.storage.blob import BlobServiceClient
 import azure.functions as func
 import os
 
+
 # Create the function app
 app = func.FunctionApp()
 
