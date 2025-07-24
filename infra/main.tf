@@ -206,6 +206,34 @@ resource "azurerm_api_management_api" "healthcare_api" {
         version = "1.0.0"
       }
       paths = {
+        "/health" = {
+          get = {
+            summary     = "Health check endpoint"
+            operationId = "healthCheck"
+            description = "Returns the health status of the API"
+            responses = {
+              "200" = {
+                description = "API is healthy"
+                content = {
+                  "application/json" = {
+                    schema = {
+                      type = "object"
+                      properties = {
+                        status    = { type = "string" }
+                        message   = { type = "string" }
+                        timestamp = { type = "string" }
+                        service   = { type = "string" }
+                      }
+                    }
+                  }
+                }
+              }
+              "500" = {
+                description = "API is unhealthy"
+              }
+            }
+          }
+        }
         "/upload" = {
           post = {
             summary     = "Upload a healthcare file"
@@ -325,4 +353,14 @@ output "api_management_gateway_url" {
 output "file_upload_api_url" {
   description = "Complete URL for the file upload API"
   value       = "${azurerm_api_management.healthcare_apim.gateway_url}/files/upload"
+}
+
+output "health_check_api_url" {
+  description = "Complete URL for the health check API"
+  value       = "${azurerm_api_management.healthcare_apim.gateway_url}/files/health"
+}
+
+output "health_check_direct_url" {
+  description = "Direct URL for the health check (bypassing API Management)"
+  value       = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api/health"
 }
