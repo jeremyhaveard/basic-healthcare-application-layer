@@ -1,6 +1,7 @@
 # Terraform Import Configuration
 # This file defines how to import existing resources automatically
 # These resources were created by the GitHub Actions backend setup
+# Updated: Triggering fresh deployment after resource group cleanup
 
 # Commented out for clean deployment - no existing resources to import
 # Import existing resource group (created by GitHub Actions for backend)
