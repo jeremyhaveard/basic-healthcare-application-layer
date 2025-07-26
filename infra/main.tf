@@ -315,16 +315,6 @@ resource "azurerm_api_management_api" "healthcare_api" {
   }
 }
 
-# Function App Host Key for API Management Authentication
-resource "azurerm_api_management_named_value" "function_key" {
-  name                = "function-app-key"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  display_name        = "Function_App_Host_Key"
-  value               = azurerm_linux_function_app.healthcare_function.site_credential[0].password
-  secret              = true
-}
-
 # API Management Backend for Function App
 resource "azurerm_api_management_backend" "healthcare_backend" {
   name                = "healthcare-function-backend"
@@ -383,7 +373,7 @@ XML
   depends_on = [azurerm_api_management_api.healthcare_api]
 }
 
-# Upload Operation Policy - Route to Function App Backend
+# Upload Operation Policy - Route to Function App Backend (Simplified)
 resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
   api_name            = azurerm_api_management_api.healthcare_api.name
   api_management_name = azurerm_api_management.healthcare_apim.name
@@ -395,11 +385,8 @@ resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
   <inbound>
     <base />
     <!-- Set the backend service to the Function App -->
-    <set-backend-service backend-id="healthcare-function-backend" />
-    <!-- Add Function App authentication -->
-    <set-header name="x-functions-key" exists-action="override">
-      <value>{{function-app-key}}</value>
-    </set-header>
+    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
+    <!-- Function App auth level is set to ANONYMOUS in the code, so no key needed -->
   </inbound>
   <backend>
     <base />
@@ -415,8 +402,7 @@ XML
 
   depends_on = [
     azurerm_api_management_api.healthcare_api,
-    azurerm_api_management_backend.healthcare_backend,
-    azurerm_api_management_named_value.function_key
+    azurerm_api_management_backend.healthcare_backend
   ]
 }
 
