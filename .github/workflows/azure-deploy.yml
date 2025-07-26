@@ -55,26 +55,42 @@ jobs:
 
       - name: Setup Backend Infrastructure
         run: |
-          echo "🚀 Setting up Terraform backend infrastructure only..."
-          echo "⚠️  IMPORTANT: Only creating backend - Terraform will manage ALL application resources"
+          echo "🚀 Setting up SEPARATE Terraform backend infrastructure..."
+          echo "⚠️  CRITICAL: Using completely separate backend to avoid conflicts"
           
-          # Ensure backend resources exist (separate from application)
-          # Only create these if they don't exist, to support the state backend
+          # Create SEPARATE backend resource group (different from application RG)
+          az group create \
+            --name terraform-state-backend-rg \
+            --location eastus \
+            --tags Environment=shared ManagedBy=GitHubActions Purpose=TerraformBackendOnly \
+            --only-show-errors || true
           
-          # Create terraform state container (use existing storage account)
+          # Create SEPARATE backend storage account with FIXED name
+          az storage account create \
+            --name tfbackendstate2025 \
+            --resource-group terraform-state-backend-rg \
+            --location eastus \
+            --sku Standard_LRS \
+            --kind StorageV2 \
+            --min-tls-version TLS1_2 \
+            --tags Environment=shared ManagedBy=GitHubActions Purpose=TerraformBackendOnly \
+            --only-show-errors || true
+          
+          # Create terraform state container in SEPARATE backend storage
           az storage container create \
             --name terraform-state \
-            --account-name healthcarestorefv0vlbg2 \
-            --resource-group healthcare-content-rg \
+            --account-name tfbackendstate2025 \
+            --resource-group terraform-state-backend-rg \
             --public-access off \
             --only-show-errors || true
           
           echo "✅ Terraform backend ready!"
-          echo "ℹ️  Terraform will create and manage ALL application resources including:"
-          echo "    - healthcare-content-rg (resource group)"
-          echo "    - healthcarestorefv0vlbg2 (application storage)"  
-          echo "    - healthcare-files container"
-          echo "    - Function App and API Management"
+          echo "ℹ️  Backend Resources (SEPARATE from application):"
+          echo "    - RG: terraform-state-backend-rg"
+          echo "    - Storage: tfbackendstate2025"
+          echo "ℹ️  Application Resources (managed by Terraform ONLY):"
+          echo "    - RG: healthcare-content-rg"
+          echo "    - Storage: healthcarestorefv0vlbg2"
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
           ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
@@ -82,7 +98,10 @@ jobs:
           ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
       - name: Terraform Init
-        run: terraform init -upgrade
+        run: |
+          echo "🔧 Initializing Terraform with separate backend..."
+          echo "ℹ️  Using backend: tfbackendstate2025 in terraform-state-backend-rg"
+          terraform init -upgrade
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
           ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
@@ -157,26 +176,42 @@ jobs:
 
       - name: Setup Backend Infrastructure
         run: |
-          echo "🚀 Setting up Terraform backend infrastructure only..."
-          echo "⚠️  IMPORTANT: Only creating backend - Terraform will manage ALL application resources"
+          echo "🚀 Setting up SEPARATE Terraform backend infrastructure..."
+          echo "⚠️  CRITICAL: Using completely separate backend to avoid conflicts"
           
-          # Ensure backend resources exist (separate from application)
-          # Only create these if they don't exist, to support the state backend
+          # Create SEPARATE backend resource group (different from application RG)
+          az group create \
+            --name terraform-state-backend-rg \
+            --location eastus \
+            --tags Environment=shared ManagedBy=GitHubActions Purpose=TerraformBackendOnly \
+            --only-show-errors || true
           
-          # Create terraform state container (use existing storage account)
+          # Create SEPARATE backend storage account with FIXED name
+          az storage account create \
+            --name tfbackendstate2025 \
+            --resource-group terraform-state-backend-rg \
+            --location eastus \
+            --sku Standard_LRS \
+            --kind StorageV2 \
+            --min-tls-version TLS1_2 \
+            --tags Environment=shared ManagedBy=GitHubActions Purpose=TerraformBackendOnly \
+            --only-show-errors || true
+          
+          # Create terraform state container in SEPARATE backend storage
           az storage container create \
             --name terraform-state \
-            --account-name healthcarestorefv0vlbg2 \
-            --resource-group healthcare-content-rg \
+            --account-name tfbackendstate2025 \
+            --resource-group terraform-state-backend-rg \
             --public-access off \
             --only-show-errors || true
           
           echo "✅ Terraform backend ready!"
-          echo "ℹ️  Terraform will create and manage ALL application resources including:"
-          echo "    - healthcare-content-rg (resource group)"
-          echo "    - healthcarestorefv0vlbg2 (application storage)"  
-          echo "    - healthcare-files container"
-          echo "    - Function App and API Management"
+          echo "ℹ️  Backend Resources (SEPARATE from application):"
+          echo "    - RG: terraform-state-backend-rg"
+          echo "    - Storage: tfbackendstate2025"
+          echo "ℹ️  Application Resources (managed by Terraform ONLY):"
+          echo "    - RG: healthcare-content-rg"
+          echo "    - Storage: healthcarestorefv0vlbg2"
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
           ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
@@ -184,7 +219,10 @@ jobs:
           ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
       - name: Terraform Init
-        run: terraform init -upgrade
+        run: |
+          echo "🔧 Initializing Terraform with separate backend..."
+          echo "ℹ️  Using backend: tfbackendstate2025 in terraform-state-backend-rg"
+          terraform init -upgrade
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
           ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
