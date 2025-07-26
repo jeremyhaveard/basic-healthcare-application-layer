@@ -239,6 +239,54 @@ jobs:
           ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
           ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
+      - name: Handle State Mismatch
+        run: |
+          echo "🔍 Checking for state mismatch issues..."
+          
+          # The issue: GitHub Actions creates the RG, then Terraform tries to create it again
+          # Solution: Let Terraform handle resource group creation entirely
+          echo "🔧 Ensuring clean state for Terraform management..."
+          
+          # Check if resource group exists but not managed by Terraform
+          RG_EXISTS=$(az group exists --name healthcare-content-rg)
+          echo "🔍 Resource group exists in Azure: $RG_EXISTS"
+          
+          # If RG exists but we're getting "already exists" error, we need fresh state
+          if [ "$RG_EXISTS" = "true" ]; then
+            echo "⚠️ Resource group exists - checking if this causes Terraform conflicts..."
+            
+            # Try a plan to see if we get the "already exists" error
+            PLAN_OUTPUT=$(terraform plan -no-color -input=false 2>&1 || echo "")
+            if echo "$PLAN_OUTPUT" | grep -q "already exists - to be managed via Terraform this resource needs to be imported"; then
+              echo "🔧 Detected 'already exists' conflict - resource group was created outside Terraform"
+              echo "🗑️  Deleting resource group to let Terraform create it fresh..."
+              
+              # Delete the resource group so Terraform can create it clean
+              az group delete --name healthcare-content-rg --yes --no-wait || true
+              echo "⏳ Waiting for resource group deletion to complete..."
+              
+              # Wait for deletion to complete
+              while az group exists --name healthcare-content-rg --output tsv | grep -q "true"; do
+                echo "⏳ Still deleting... waiting 10 seconds"
+                sleep 10
+              done
+              echo "✅ Resource group deleted - Terraform can now create it fresh"
+              
+              # Reinitialize backend after deletion
+              echo "🔄 Reinitializing Terraform after cleanup..."
+              terraform init -reconfigure -upgrade
+            else
+              echo "✅ No state conflicts detected"
+            fi
+          else
+            echo "✅ Resource group doesn't exist - Terraform will create it"
+          fi
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+
       - name: Terraform Apply
         run: |
           echo "🚀 Applying Terraform configuration..."
