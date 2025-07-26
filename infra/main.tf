@@ -40,13 +40,37 @@ variable "resource_group_name" {
   default     = "healthcare-content-rg"
 }
 
+variable "function_app_name_override" {
+  description = "Override for Function App name (optional). If not provided, will use generated name."
+  type        = string
+  default     = ""
+}
+
+# Use existing Function App name if provided, otherwise generate new one
+locals {
+  function_app_name = var.function_app_name_override != "" ? var.function_app_name_override : "healthcare-file-api-${random_id.function_suffix.hex}"
+  service_plan_name = var.function_app_name_override != "" ? "healthcare-function-plan-${substr(var.function_app_name_override, -12, -1)}" : "healthcare-function-plan-${random_id.function_suffix.hex}"
+}
+
 # Random suffixes for unique resource names
 resource "random_id" "function_suffix" {
   byte_length = 6
+  
+  # Ensure stable naming across terraform runs
+  keepers = {
+    resource_group = var.resource_group_name
+    environment    = var.environment
+  }
 }
 
 resource "random_id" "apim_suffix" {
   byte_length = 4
+  
+  # Ensure stable naming across terraform runs
+  keepers = {
+    resource_group = var.resource_group_name
+    environment    = var.environment
+  }
 }
 
 # Create or use existing resource group
@@ -99,7 +123,7 @@ resource "azurerm_storage_container" "healthcare_container" {
 
 # Create new Azure Service Plan
 resource "azurerm_service_plan" "healthcare_plan" {
-  name                = "healthcare-function-plan-${random_id.function_suffix.hex}"
+  name                = local.service_plan_name
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   location            = azurerm_resource_group.healthcare_rg.location
   os_type             = "Linux"
@@ -122,7 +146,7 @@ resource "azurerm_service_plan" "healthcare_plan" {
 
 # Create new Azure Function App
 resource "azurerm_linux_function_app" "healthcare_function" {
-  name                = "healthcare-file-api-${random_id.function_suffix.hex}"
+  name                = local.function_app_name
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   location            = azurerm_resource_group.healthcare_rg.location
   service_plan_id     = azurerm_service_plan.healthcare_plan.id
@@ -291,16 +315,34 @@ resource "azurerm_api_management_api" "healthcare_api" {
   }
 }
 
-# API Management Backend
+# Function App Host Key for API Management Authentication
+resource "azurerm_api_management_named_value" "function_key" {
+  name                = "function-app-key"
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  display_name        = "Function App Host Key"
+  value               = azurerm_linux_function_app.healthcare_function.site_credential[0].password
+  secret              = true
+}
+
+# API Management Backend for Function App
 resource "azurerm_api_management_backend" "healthcare_backend" {
   name                = "healthcare-function-backend"
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   api_management_name = azurerm_api_management.healthcare_apim.name
   protocol            = "http"
   url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
+  description         = "Backend for Healthcare Function App - ${local.function_app_name}"
+  
+  # Function App Resource ID for proper linking
+  resource_id = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
 
   lifecycle {
     create_before_destroy = true
+    # This ensures the backend is recreated when Function App changes
+    replace_triggered_by = [
+      azurerm_linux_function_app.healthcare_function
+    ]
   }
 }
 
@@ -341,6 +383,43 @@ XML
   depends_on = [azurerm_api_management_api.healthcare_api]
 }
 
+# Upload Operation Policy - Route to Function App Backend
+resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  operation_id        = "uploadFile"
+
+  xml_content = <<XML
+<policies>
+  <inbound>
+    <base />
+    <!-- Set the backend service to the Function App -->
+    <set-backend-service backend-id="healthcare-function-backend" />
+    <!-- Add Function App authentication -->
+    <set-header name="x-functions-key" exists-action="override">
+      <value>{{function-app-key}}</value>
+    </set-header>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
+XML
+
+  depends_on = [
+    azurerm_api_management_api.healthcare_api,
+    azurerm_api_management_backend.healthcare_backend,
+    azurerm_api_management_named_value.function_key
+  ]
+}
+
 # Outputs for GitHub Actions and reference
 output "resource_group_name" {
   description = "Name of the resource group"
@@ -370,6 +449,21 @@ output "primary_blob_endpoint" {
 output "function_app_name" {
   description = "Name of the Azure Function App"
   value       = azurerm_linux_function_app.healthcare_function.name
+}
+
+output "function_app_actual_name" {
+  description = "Actual Function App name being used (shows override vs generated)"
+  value       = local.function_app_name
+}
+
+output "function_app_source" {
+  description = "Source of Function App name (override or generated)"
+  value       = var.function_app_name_override != "" ? "override" : "generated"
+}
+
+output "service_plan_name" {
+  description = "Name of the Service Plan"
+  value       = azurerm_service_plan.healthcare_plan.name
 }
 
 output "function_app_url" {
