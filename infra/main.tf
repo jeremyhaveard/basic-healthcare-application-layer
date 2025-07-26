@@ -320,7 +320,7 @@ resource "azurerm_api_management_named_value" "function_key" {
   name                = "function-app-key"
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   api_management_name = azurerm_api_management.healthcare_apim.name
-  display_name        = "Function App Host Key"
+  display_name        = "Function_App_Host_Key"
   value               = azurerm_linux_function_app.healthcare_function.site_credential[0].password
   secret              = true
 }
