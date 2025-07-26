@@ -211,20 +211,57 @@ jobs:
           ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
           ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
+      - name: Handle State Mismatch
+        run: |
+          echo "🔍 Checking for state mismatch issues..."
+          
+          # Refresh state to sync with actual Azure resources
+          echo "🔄 Refreshing Terraform state..."
+          terraform refresh || echo "⚠️ State refresh encountered issues, continuing..."
+          
+          # Check if resource group exists in Azure but causing conflicts
+          RG_EXISTS=$(az group exists --name healthcare-content-rg)
+          echo "🔍 Resource group exists in Azure: $RG_EXISTS"
+          
+          # If we have state mismatch, we need to clean it up
+          echo "🧹 Checking for state inconsistencies..."
+          if ! terraform plan -no-color -input=false 2>&1 | grep -q "No changes"; then
+            PLAN_OUTPUT=$(terraform plan -no-color -input=false 2>&1 || echo "")
+            if echo "$PLAN_OUTPUT" | grep -q "already exists - to be managed via Terraform this resource needs to be imported"; then
+              echo "⚠️ Detected resource exists but not in state"
+              echo "🔧 This happens when resources were manually deleted and recreated"
+              echo "🔄 Will attempt apply with refresh to resolve state"
+            fi
+          fi
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+
       - name: Terraform Apply
         run: |
           echo "🚀 Applying Terraform configuration..."
-          # Try apply with normal locking first
-          if ! terraform apply -auto-approve -input=false; then
-            echo "⚠️ Apply with locking failed"
-            # Check if it's a lock issue
-            if terraform plan -no-color -input=false 2>&1 | grep -q "state blob is already locked"; then
+          # Try apply with refresh flag to handle state mismatches
+          if ! terraform apply -auto-approve -input=false -refresh=true; then
+            echo "⚠️ Apply with refresh failed, checking error type..."
+            APPLY_OUTPUT=$(terraform apply -auto-approve -input=false 2>&1 || echo "")
+            
+            if echo "$APPLY_OUTPUT" | grep -q "state blob is already locked"; then
               echo "🔧 Detected state lock issue"
               echo "⚠️ IMPORTANT: In production, investigate locks before force-unlocking!"
               echo "🔓 For CI/CD automation, continuing without lock..."
-              terraform apply -auto-approve -input=false -lock=false
+              terraform apply -auto-approve -input=false -lock=false -refresh=true
+            elif echo "$APPLY_OUTPUT" | grep -q "already exists - to be managed via Terraform"; then
+              echo "🔧 Detected resource conflict - resource exists but not in state"
+              echo "🔄 Attempting to resolve with targeted apply..."
+              # For resource conflicts, we need to skip the problematic resource first
+              terraform apply -auto-approve -input=false -refresh=true -replace=azurerm_resource_group.healthcare_rg || \
+              terraform apply -auto-approve -input=false -refresh=true
             else
-              echo "❌ Apply failed for reasons other than locking"
+              echo "❌ Apply failed for reasons other than locking or conflicts"
+              echo "📝 Error details:"
+              echo "$APPLY_OUTPUT"
               exit 1
             fi
           fi

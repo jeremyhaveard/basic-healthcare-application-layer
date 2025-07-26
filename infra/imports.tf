@@ -3,6 +3,7 @@
 # These resources were created by the GitHub Actions backend setup
 # Updated: Triggering fresh deployment after resource group cleanup
 # Deploy timestamp: 2025-07-26 - Clean slate deployment
+# State fix: Resource group manually deleted from Azure, need to refresh state
 
 # Commented out for clean deployment - no existing resources to import
 # Import existing resource group (created by GitHub Actions for backend)
