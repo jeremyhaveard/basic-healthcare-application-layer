@@ -316,7 +316,14 @@ resource "azurerm_api_management_api" "healthcare_api" {
   }
 }
 
-# API Management Backend for Function App
+# Import block for existing backend resource
+# Note: This will be handled by the GitHub Actions workflow
+# import {
+#   to = azurerm_api_management_backend.healthcare_backend
+#   id = "/subscriptions/82ba81d8-2ee1-4c98-87ce-dc378bef4592/resourceGroups/healthcare-content-rg/providers/Microsoft.ApiManagement/service/healthcare-api-2285a8da/backends/healthcare-function-backend"
+# }
+
+# API Management Backend for Function App - Managing existing resource
 resource "azurerm_api_management_backend" "healthcare_backend" {
   name                = "healthcare-function-backend"
   resource_group_name = azurerm_resource_group.healthcare_rg.name
@@ -325,25 +332,8 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
   description         = "Backend for Healthcare Function App - ${local.function_app_name}"
   
-  # Use the Function App resource ID for proper Azure integration
-  resource_id = azurerm_linux_function_app.healthcare_function.id
-
-  # Credentials for Function App authentication (if needed)
-  credentials {
-    certificate = []
-    query       = {}
-    header = {
-      "x-functions-key" = ""
-    }
-  }
-
-  lifecycle {
-    create_before_destroy = true
-    # This ensures the backend is recreated when Function App changes
-    replace_triggered_by = [
-      azurerm_linux_function_app.healthcare_function
-    ]
-  }
+  # Use the Function App resource ID for proper Azure integration (match existing format)
+  resource_id = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
 }
 
 # Health Check Operation Policy - Route to Function App
