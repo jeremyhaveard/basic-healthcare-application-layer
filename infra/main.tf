@@ -211,7 +211,7 @@ resource "azurerm_api_management" "healthcare_apim" {
   }
 }
 
-# API Management API definition
+# API Management API definition - Function App Compatible
 resource "azurerm_api_management_api" "healthcare_api" {
   name                  = "healthcare-file-api"
   resource_group_name   = azurerm_resource_group.healthcare_rg.name
@@ -221,98 +221,55 @@ resource "azurerm_api_management_api" "healthcare_api" {
   path                  = "files"
   protocols             = ["https"]
   subscription_required = false
-
-  import {
-    content_format = "openapi+json"
-    content_value = jsonencode({
-      openapi = "3.0.0"
-      info = {
-        title   = "Healthcare File Upload API"
-        version = "1.0.0"
-      }
-      paths = {
-        "/health" = {
-          get = {
-            summary     = "Health check endpoint"
-            operationId = "healthCheck"
-            description = "Returns the health status of the API"
-            responses = {
-              "200" = {
-                description = "API is healthy"
-                content = {
-                  "application/json" = {
-                    schema = {
-                      type = "object"
-                      properties = {
-                        status    = { type = "string" }
-                        message   = { type = "string" }
-                        timestamp = { type = "string" }
-                        service   = { type = "string" }
-                      }
-                    }
-                  }
-                }
-              }
-              "500" = {
-                description = "API is unhealthy"
-              }
-            }
-          }
-        }
-        "/upload" = {
-          post = {
-            summary     = "Upload a healthcare file"
-            operationId = "uploadFile"
-            requestBody = {
-              content = {
-                "multipart/form-data" = {
-                  schema = {
-                    type = "object"
-                    properties = {
-                      file = {
-                        type   = "string"
-                        format = "binary"
-                      }
-                      fileName = {
-                        type = "string"
-                      }
-                    }
-                    required = ["file"]
-                  }
-                }
-              }
-            }
-            responses = {
-              "200" = {
-                description = "File uploaded successfully"
-                content = {
-                  "application/json" = {
-                    schema = {
-                      type = "object"
-                      properties = {
-                        message  = { type = "string" }
-                        fileName = { type = "string" }
-                        fileUrl  = { type = "string" }
-                      }
-                    }
-                  }
-                }
-              }
-              "400" = {
-                description = "Bad request"
-              }
-              "500" = {
-                description = "Internal server error"
-              }
-            }
-          }
-        }
-      }
-    })
-  }
+  service_url           = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
 
   lifecycle {
     create_before_destroy = true
+  }
+}
+
+# Add operations manually to ensure Function App compatibility
+resource "azurerm_api_management_api_operation" "health_operation" {
+  operation_id        = "healthCheck"
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  display_name        = "Health Check"
+  method              = "GET"
+  url_template        = "/health"
+  description         = "Returns the health status of the API"
+
+  response {
+    status_code = 200
+    description = "API is healthy"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "upload_operation" {
+  operation_id        = "uploadFile"
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  display_name        = "Upload File"
+  method              = "POST"
+  url_template        = "/upload"
+  description         = "Upload a healthcare file"
+
+  request {
+    representation {
+      content_type = "multipart/form-data"
+    }
+  }
+
+  response {
+    status_code = 200
+    description = "File uploaded successfully"
+    representation {
+      content_type = "application/json"
+    }
   }
 }
 
@@ -341,7 +298,7 @@ resource "azurerm_api_management_api_operation_policy" "health_backend_policy" {
   api_name            = azurerm_api_management_api.healthcare_api.name
   api_management_name = azurerm_api_management.healthcare_apim.name
   resource_group_name = azurerm_resource_group.healthcare_rg.name
-  operation_id        = "healthCheck"
+  operation_id        = azurerm_api_management_api_operation.health_operation.operation_id
 
   xml_content = <<XML
 <policies>
@@ -364,7 +321,7 @@ resource "azurerm_api_management_api_operation_policy" "health_backend_policy" {
 XML
 
   depends_on = [
-    azurerm_api_management_api.healthcare_api,
+    azurerm_api_management_api_operation.health_operation,
     azurerm_api_management_backend.healthcare_backend
   ]
 }
@@ -374,7 +331,7 @@ resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
   api_name            = azurerm_api_management_api.healthcare_api.name
   api_management_name = azurerm_api_management.healthcare_apim.name
   resource_group_name = azurerm_resource_group.healthcare_rg.name
-  operation_id        = "uploadFile"
+  operation_id        = azurerm_api_management_api_operation.upload_operation.operation_id
 
   xml_content = <<XML
 <policies>
@@ -397,7 +354,7 @@ resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
 XML
 
   depends_on = [
-    azurerm_api_management_api.healthcare_api,
+    azurerm_api_management_api_operation.upload_operation,
     azurerm_api_management_backend.healthcare_backend
   ]
 }
