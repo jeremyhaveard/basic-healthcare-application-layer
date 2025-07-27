@@ -332,8 +332,17 @@ resource "azurerm_api_management" "healthcare_apim" {
 # API Management API definition - Function App Compatible
 resource "azurerm_api_management_api" "healthcare_api" {
   name                  = "healthcare-file-api"
-  description = "ID of the storage account"
-  value       = azurerm_storage_account.healthcare_storage.id
+  resource_group_name   = azurerm_resource_group.healthcare_rg.name
+  api_management_name   = azurerm_api_management.healthcare_apim.name
+  revision              = "1"
+  display_name          = "Healthcare File Upload API"
+  path                  = "files"
+  protocols             = ["https"]
+  subscription_required = false
+  service_url           = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 output "primary_blob_endpoint" {
