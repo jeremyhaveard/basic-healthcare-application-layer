@@ -7,7 +7,7 @@ app = func.FunctionApp()
 
 @app.route(route="health", auth_level=func.AuthLevel.ANONYMOUS)
 def health_check(req: func.HttpRequest) -> func.HttpResponse:
-    logging.info('Health check endpoint was called.')
+    logging.info('Health check endpoint was called.')  # redeploy trigger
     response_data = {
         "status": "healthy",
         "message": "Hello World",
