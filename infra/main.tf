@@ -53,6 +53,7 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
   description         = "Backend for Healthcare Function App - ${local.function_app_name}"
   resource_id         = azurerm_linux_function_app.healthcare_function.id
+  depends_on = [azurerm_linux_function_app.healthcare_function]
 }
 
 # Health Check Operation Policy - Route to Function App
