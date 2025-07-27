@@ -1,3 +1,12 @@
+output "function_app_resource_id" {
+  description = "Resource ID of the Azure Function App"
+  value       = azurerm_linux_function_app.healthcare_function.id
+}
+
+output "function_app_health_url" {
+  description = "Health endpoint URL of the Function App"
+  value       = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api/health"
+}
 
 # Add operations manually to ensure Function App compatibility
 resource "azurerm_api_management_api_operation" "health_operation" {
