@@ -430,5 +430,3 @@ output "health_check_api_url" {
   value       = "${azurerm_api_management.healthcare_apim.gateway_url}/files/health"
 }
 
-  service_url           = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
-  description = "Direct URL for the health check (bypassing API Management)"
