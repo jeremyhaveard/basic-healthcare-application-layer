@@ -336,8 +336,8 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   }
 }
 
-# Health Check Operation Policy - Simple Mock Response
-resource "azurerm_api_management_api_operation_policy" "health_mock_policy" {
+# Health Check Operation Policy - Route to Function App
+resource "azurerm_api_management_api_operation_policy" "health_backend_policy" {
   api_name            = azurerm_api_management_api.healthcare_api.name
   api_management_name = azurerm_api_management.healthcare_apim.name
   resource_group_name = azurerm_resource_group.healthcare_rg.name
@@ -347,9 +347,9 @@ resource "azurerm_api_management_api_operation_policy" "health_mock_policy" {
 <policies>
   <inbound>
     <base />
-    <mock-response status-code="200" content-type="application/json">
-      <set-body>{"status":"healthy","message":"Healthcare API is running","service":"Healthcare File API","version":"1.0.0","source":"API Management Mock"}</set-body>
-    </mock-response>
+    <!-- Set the backend service to the Function App -->
+    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
+    <!-- Function App auth level is set to ANONYMOUS in the code, so no key needed -->
   </inbound>
   <backend>
     <base />
@@ -363,7 +363,10 @@ resource "azurerm_api_management_api_operation_policy" "health_mock_policy" {
 </policies>
 XML
 
-  depends_on = [azurerm_api_management_api.healthcare_api]
+  depends_on = [
+    azurerm_api_management_api.healthcare_api,
+    azurerm_api_management_backend.healthcare_backend
+  ]
 }
 
 # Upload Operation Policy - Route to Function App Backend (Simplified)
