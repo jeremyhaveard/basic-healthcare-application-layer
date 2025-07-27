@@ -168,6 +168,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
     "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
     "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
     "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
+    "FUNCTIONS_EXTENSION_VERSION"     = "~4"
   }
 
   tags = {
@@ -324,8 +325,17 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
   description         = "Backend for Healthcare Function App - ${local.function_app_name}"
   
-  # Function App Resource ID for proper linking
-  resource_id = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
+  # Use the Function App resource ID for proper Azure integration
+  resource_id = azurerm_linux_function_app.healthcare_function.id
+
+  # Credentials for Function App authentication (if needed)
+  credentials {
+    certificate = []
+    query       = {}
+    header = {
+      "x-functions-key" = ""
+    }
+  }
 
   lifecycle {
     create_before_destroy = true
