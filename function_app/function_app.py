@@ -7,6 +7,7 @@ import os
 
 
 # Create the function app
+
 app = func.FunctionApp()
 
 @app.route(route="health", auth_level=func.AuthLevel.ANONYMOUS)
