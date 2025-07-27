@@ -362,7 +362,7 @@ output "function_app_actual_name" {
 
 output "function_app_source" {
   description = "Source of Function App name (override or generated)"
-  value       = var.function_app_name_override != "" ? "override" : "generated" # trigger devops
+  value       = var.function_app_name_override != "" ? "override" : "generated" # trigger pipeline
 }
 
 output "service_plan_name" {
