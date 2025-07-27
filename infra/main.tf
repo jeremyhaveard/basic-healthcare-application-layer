@@ -336,7 +336,7 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   }
 }
 
-# Health Check Operation Policy - Mock Response (No Function App Dependency)
+# Health Check Operation Policy - Simple Mock Response
 resource "azurerm_api_management_api_operation_policy" "health_mock_policy" {
   api_name            = azurerm_api_management_api.healthcare_api.name
   api_management_name = azurerm_api_management.healthcare_apim.name
@@ -348,14 +348,7 @@ resource "azurerm_api_management_api_operation_policy" "health_mock_policy" {
   <inbound>
     <base />
     <mock-response status-code="200" content-type="application/json">
-      <set-body>{
-        "status": "healthy",
-        "message": "Healthcare API is running",
-        "timestamp": "@(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"))",
-        "service": "Healthcare File API",
-        "version": "1.0.0",
-        "source": "API Management Mock"
-      }</set-body>
+      <set-body>{"status":"healthy","message":"Healthcare API is running","service":"Healthcare File API","version":"1.0.0","source":"API Management Mock"}</set-body>
     </mock-response>
   </inbound>
   <backend>
