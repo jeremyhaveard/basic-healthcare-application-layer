@@ -52,7 +52,7 @@ resource "azurerm_api_management_backend" "healthcare_backend" {
   protocol            = "http"
   url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
   description         = "Backend for Healthcare Function App - ${local.function_app_name}"
-  resource_id         = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
+  resource_id         = azurerm_linux_function_app.healthcare_function.id
 }
 
 # Health Check Operation Policy - Route to Function App
@@ -362,7 +362,7 @@ output "function_app_actual_name" {
 
 output "function_app_source" {
   description = "Source of Function App name (override or generated)"
-  value       = var.function_app_name_override != "" ? "override" : "generated"
+  value       = var.function_app_name_override != "" ? "override" : "generated" # trigger redeploy
 }
 
 output "service_plan_name" {
