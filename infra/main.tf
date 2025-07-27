@@ -1,3 +1,161 @@
+# Create new API Management
+resource "azurerm_api_management" "healthcare_apim" {
+  name                = "healthcare-api-${random_id.apim_suffix.hex}"
+  location            = azurerm_resource_group.healthcare_rg.location
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  publisher_name      = "Healthcare Organization"
+  publisher_email     = "admin@healthcare.local"
+  sku_name            = "Developer_1"
+
+  tags = {
+    Environment = var.environment
+    Project     = "HealthcareApp"
+    ManagedBy   = "Terraform"
+  }
+
+  lifecycle {
+    create_before_destroy = true
+    ignore_changes = [
+      tags["CreatedOn"],
+      tags["LastModified"]
+    ]
+  }
+}
+
+# API Management API definition - Function App Compatible
+resource "azurerm_api_management_api" "healthcare_api" {
+  name                  = "healthcare-file-api"
+  resource_group_name   = azurerm_resource_group.healthcare_rg.name
+  api_management_name   = azurerm_api_management.healthcare_apim.name
+  revision              = "1"
+  display_name          = "Healthcare File Upload API"
+  path                  = "files"
+  protocols             = ["https"]
+  subscription_required = false
+  service_url           = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+# Add operations manually to ensure Function App compatibility
+resource "azurerm_api_management_api_operation" "health_operation" {
+  operation_id        = "healthCheck"
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  display_name        = "Health Check"
+  method              = "GET"
+  url_template        = "/health"
+  description         = "Returns the health status of the API"
+
+  response {
+    status_code = 200
+    description = "API is healthy"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "upload_operation" {
+  operation_id        = "uploadFile"
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  display_name        = "Upload File"
+  method              = "POST"
+  url_template        = "/upload"
+  description         = "Upload a healthcare file"
+
+  request {
+    representation {
+      content_type = "multipart/form-data"
+    }
+  }
+
+  response {
+    status_code = 200
+    description = "File uploaded successfully"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+# API Management Backend for Function App
+resource "azurerm_api_management_backend" "healthcare_backend" {
+  name                = "healthcare-function-backend"
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  protocol            = "http"
+  url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
+  description         = "Backend for Healthcare Function App - ${local.function_app_name}"
+  resource_id         = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
+}
+
+# Health Check Operation Policy - Route to Function App
+resource "azurerm_api_management_api_operation_policy" "health_backend_policy" {
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  operation_id        = azurerm_api_management_api_operation.health_operation.operation_id
+
+  xml_content = <<XML
+<policies>
+  <inbound>
+    <base />
+    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
+XML
+
+  depends_on = [
+    azurerm_api_management_api_operation.health_operation,
+    azurerm_api_management_backend.healthcare_backend
+  ]
+}
+
+# Upload Operation Policy - Route to Function App Backend
+resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
+  api_name            = azurerm_api_management_api.healthcare_api.name
+  api_management_name = azurerm_api_management.healthcare_apim.name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  operation_id        = azurerm_api_management_api_operation.upload_operation.operation_id
+
+  xml_content = <<XML
+<policies>
+  <inbound>
+    <base />
+    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
+XML
+
+  depends_on = [
+    azurerm_api_management_api_operation.upload_operation,
+    azurerm_api_management_backend.healthcare_backend
+  ]
+}
 # Terraform configuration for Azure healthcare infrastructure
 
 terraform {
@@ -214,168 +372,6 @@ resource "azurerm_api_management" "healthcare_apim" {
 # API Management API definition - Function App Compatible
 resource "azurerm_api_management_api" "healthcare_api" {
   name                  = "healthcare-file-api"
-  resource_group_name   = azurerm_resource_group.healthcare_rg.name
-  api_management_name   = azurerm_api_management.healthcare_apim.name
-  revision              = "1"
-  display_name          = "Healthcare File Upload API"
-  path                  = "files"
-  protocols             = ["https"]
-  subscription_required = false
-  service_url           = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-# Add operations manually to ensure Function App compatibility
-resource "azurerm_api_management_api_operation" "health_operation" {
-  operation_id        = "healthCheck"
-  api_name            = azurerm_api_management_api.healthcare_api.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  display_name        = "Health Check"
-  method              = "GET"
-  url_template        = "/health"
-  description         = "Returns the health status of the API"
-
-  response {
-    status_code = 200
-    description = "API is healthy"
-    representation {
-      content_type = "application/json"
-    }
-  }
-}
-
-resource "azurerm_api_management_api_operation" "upload_operation" {
-  operation_id        = "uploadFile"
-  api_name            = azurerm_api_management_api.healthcare_api.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  display_name        = "Upload File"
-  method              = "POST"
-  url_template        = "/upload"
-  description         = "Upload a healthcare file"
-
-  request {
-    representation {
-      content_type = "multipart/form-data"
-    }
-  }
-
-  response {
-    status_code = 200
-    description = "File uploaded successfully"
-    representation {
-      content_type = "application/json"
-    }
-  }
-}
-
-# Import block for existing backend resource
-# Note: This will be handled by the GitHub Actions workflow
-# import {
-#   to = azurerm_api_management_backend.healthcare_backend
-#   id = "/subscriptions/82ba81d8-2ee1-4c98-87ce-dc378bef4592/resourceGroups/healthcare-content-rg/providers/Microsoft.ApiManagement/service/healthcare-api-2285a8da/backends/healthcare-function-backend"
-# }
-
-# API Management Backend for Function App - Managing existing resource
-resource "azurerm_api_management_backend" "healthcare_backend" {
-  name                = "healthcare-function-backend"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  protocol            = "http"
-  url                 = "https://${azurerm_linux_function_app.healthcare_function.default_hostname}/api"
-  description         = "Backend for Healthcare Function App - ${local.function_app_name}"
-  
-  # Use the Function App resource ID for proper Azure integration (match existing format)
-  resource_id = "https://management.azure.com${azurerm_linux_function_app.healthcare_function.id}"
-}
-
-# Health Check Operation Policy - Route to Function App
-resource "azurerm_api_management_api_operation_policy" "health_backend_policy" {
-  api_name            = azurerm_api_management_api.healthcare_api.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  operation_id        = azurerm_api_management_api_operation.health_operation.operation_id
-
-  xml_content = <<XML
-<policies>
-  <inbound>
-    <base />
-    <!-- Set the backend service to the Function App -->
-    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
-    <!-- Function App auth level is set to ANONYMOUS in the code, so no key needed -->
-  </inbound>
-  <backend>
-    <base />
-  </backend>
-  <outbound>
-    <base />
-  </outbound>
-  <on-error>
-    <base />
-  </on-error>
-</policies>
-XML
-
-  depends_on = [
-    azurerm_api_management_api_operation.health_operation,
-    azurerm_api_management_backend.healthcare_backend
-  ]
-}
-
-# Upload Operation Policy - Route to Function App Backend (Simplified)
-resource "azurerm_api_management_api_operation_policy" "upload_backend_policy" {
-  api_name            = azurerm_api_management_api.healthcare_api.name
-  api_management_name = azurerm_api_management.healthcare_apim.name
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  operation_id        = azurerm_api_management_api_operation.upload_operation.operation_id
-
-  xml_content = <<XML
-<policies>
-  <inbound>
-    <base />
-    <!-- Set the backend service to the Function App -->
-    <set-backend-service backend-id="${azurerm_api_management_backend.healthcare_backend.name}" />
-    <!-- Function App auth level is set to ANONYMOUS in the code, so no key needed -->
-  </inbound>
-  <backend>
-    <base />
-  </backend>
-  <outbound>
-    <base />
-  </outbound>
-  <on-error>
-    <base />
-  </on-error>
-</policies>
-XML
-
-  depends_on = [
-    azurerm_api_management_api_operation.upload_operation,
-    azurerm_api_management_backend.healthcare_backend
-  ]
-}
-
-# Outputs for GitHub Actions and reference
-output "resource_group_name" {
-  description = "Name of the resource group"
-  value       = azurerm_resource_group.healthcare_rg.name
-}
-
-output "storage_account_name" {
-  description = "Name of the storage account"
-  value       = azurerm_storage_account.healthcare_storage.name
-}
-
-output "container_name" {
-  description = "Name of the container"
-  value       = azurerm_storage_container.healthcare_container.name
-}
-
-output "storage_account_id" {
   description = "ID of the storage account"
   value       = azurerm_storage_account.healthcare_storage.id
 }
