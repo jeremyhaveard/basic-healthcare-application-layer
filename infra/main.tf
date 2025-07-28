@@ -17,8 +17,7 @@ terraform {
 
 provider "azurerm" {
   features {}
-  subscription_id = var.subscription_id
-  tenant_id       = var.tenant_id
+  # Authentication will use ARM_* environment variables set by GitHub Actions
 }
 
 # Use existing random IDs to maintain current resource names
