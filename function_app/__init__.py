@@ -1,3 +1,2 @@
-import azure.functions as func
-
-app = func.FunctionApp()
+# Azure Functions App - Main module
+# Functions are defined in function_app.py
