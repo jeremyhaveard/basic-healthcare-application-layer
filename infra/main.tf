@@ -145,7 +145,6 @@ terraform {
 
 provider "azurerm" {
   features {}
-}
 
 }
 
