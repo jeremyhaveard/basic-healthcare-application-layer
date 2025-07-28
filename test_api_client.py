@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 Simple test client for the Healthcare File Upload API
+Version: 1.1.0 - Enhanced output and sync verification
 """
 
 import requests
 import sys
 import json
 import os
+from datetime import datetime
 
 def upload_file(api_url, file_path, api_key=None):
     """
@@ -38,10 +40,11 @@ def upload_file(api_url, file_path, api_key=None):
             if response.status_code == 200:
                 result = response.json()
                 print("✅ Upload successful!")
-                print(f"   File Name: {result.get('fileName')}")
-                print(f"   File URL: {result.get('fileUrl')}")
-                print(f"   Upload Time: {result.get('uploadTime')}")
-                print(f"   File Size: {result.get('fileSize')} bytes")
+                print(f"   📁 File Name: {result.get('fileName')}")
+                print(f"   🔗 File URL: {result.get('fileUrl') or result.get('blobUrl')}")
+                print(f"   ⏰ Upload Time: {result.get('uploadTime') or result.get('timestamp')}")
+                print(f"   📊 File Size: {result.get('fileSize')} bytes")
+                print(f"   🕐 Test Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
                 return True
             else:
                 print(f"❌ Upload failed with status {response.status_code}")
@@ -58,6 +61,9 @@ def upload_file(api_url, file_path, api_key=None):
 
 def main():
     """Main function to handle command line usage"""
+    
+    print("🏥 Healthcare API Test Client v1.1.0")
+    print("=" * 40)
     
     if len(sys.argv) < 3:
         print("Usage: python test_api_client.py <API_URL> <FILE_PATH> [API_KEY]")
