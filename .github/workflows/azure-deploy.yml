@@ -111,29 +111,6 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
-      - name: Import Existing Resources
-        run: |
-          echo "🔧 Importing existing API Management resources..."
-          
-          # Import the backend resource if it exists
-          terraform import azurerm_api_management_backend.healthcare_backend \
-            "/subscriptions/${{ secrets.ARM_SUBSCRIPTION_ID }}/resourceGroups/healthcare-content-rg/providers/Microsoft.ApiManagement/service/healthcare-api-2285a8da/backends/healthcare-function-backend" \
-            || echo "Backend resource import failed or already imported - continuing..."
-          
-          # Import existing operations if they exist
-          terraform import azurerm_api_management_api_operation.health_operation \
-            "/subscriptions/${{ secrets.ARM_SUBSCRIPTION_ID }}/resourceGroups/healthcare-content-rg/providers/Microsoft.ApiManagement/service/healthcare-api-2285a8da/apis/healthcare-file-api/operations/healthCheck" \
-            || echo "Health operation import failed or already imported - continuing..."
-          
-          terraform import azurerm_api_management_api_operation.upload_operation \
-            "/subscriptions/${{ secrets.ARM_SUBSCRIPTION_ID }}/resourceGroups/healthcare-content-rg/providers/Microsoft.ApiManagement/service/healthcare-api-2285a8da/apis/healthcare-file-api/operations/uploadFile" \
-            || echo "Upload operation import failed or already imported - continuing..."
-        env:
-          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
-
       - name: Check and Handle State Lock
         run: |
           echo "🔍 Checking for state lock issues..."
