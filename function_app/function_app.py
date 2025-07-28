@@ -9,13 +9,15 @@ import os
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Log startup
+print("Starting Azure Functions v4 application...")
+logger.info("Azure Functions v4 app initialization starting")
+
 # Azure Functions v4 Programming Model
 app = func.FunctionApp()
 
-# Export app for Azure Functions runtime discovery
-__all__ = ['app']
-
 # Log that the app is being initialized
+print("Azure Functions v4 app created")
 logger.info("Azure Functions v4 app initialized with HTTP routes")
 
 @app.route(route="health", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
@@ -24,6 +26,7 @@ def health_check(req: func.HttpRequest) -> func.HttpResponse:
     Health check endpoint that returns a 200 status with hello world message.
     This function is used to verify the API is running properly.
     """
+    print('Health check endpoint was called.')
     logger.info('Health check endpoint was called.')
     
     response_data = {
@@ -45,6 +48,7 @@ def upload_file(req: func.HttpRequest) -> func.HttpResponse:
     File upload endpoint that receives a file from another application
     and saves it to Azure Blob Storage.
     """
+    print('File upload endpoint was called.')
     logging.info('File upload endpoint was called.')
     
     try:
@@ -126,3 +130,9 @@ def upload_file(req: func.HttpRequest) -> func.HttpResponse:
             status_code=500,
             headers={"Content-Type": "application/json"}
         )
+
+# Export for Azure Functions runtime discovery
+__all__ = ['app']
+
+print("Functions registered and app ready for export")
+logger.info("All functions registered and app ready for Azure runtime")

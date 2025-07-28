@@ -1,0 +1,10 @@
+Healthcare API Sync Test
+======================
+Test file created: 2025-07-27
+Purpose: Verify code and deployment synchronization
+Client version: 1.1.0
+
+This file tests the upload functionality to ensure:
+1. Local code changes are reflected in deployment
+2. API endpoints are responding correctly
+3. File upload pipeline is working end-to-end
