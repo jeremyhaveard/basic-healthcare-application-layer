@@ -146,6 +146,15 @@ provider "azurerm" {
   features {}
 }
 
+}
+
+# Correct Function App resource block
+resource "azurerm_linux_function_app" "healthcare_function" {
+  name                = local.function_app_name
+  resource_group_name = azurerm_resource_group.healthcare_rg.name
+  location            = azurerm_resource_group.healthcare_rg.location
+  service_plan_id     = azurerm_service_plan.healthcare_plan.id
+  storage_account_name       = azurerm_storage_account.healthcare_storage.name
   storage_account_access_key = azurerm_storage_account.healthcare_storage.primary_access_key
 
   site_config {
@@ -158,11 +167,11 @@ provider "azurerm" {
   }
 
   app_settings = {
-    "FUNCTIONS_WORKER_RUNTIME"        = "python"
-    "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
-    "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
-    "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
-    "FUNCTIONS_EXTENSION_VERSION"     = "~4"
+    FUNCTIONS_WORKER_RUNTIME        = "python"
+    AzureWebJobsFeatureFlags        = "EnableWorkerIndexing"
+    AZURE_STORAGE_CONNECTION_STRING = azurerm_storage_account.healthcare_storage.primary_connection_string
+    HEALTHCARE_CONTAINER_NAME       = azurerm_storage_container.healthcare_container.name
+    FUNCTIONS_EXTENSION_VERSION     = "~4"
   }
 
   tags = {
