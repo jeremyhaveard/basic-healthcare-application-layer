@@ -120,7 +120,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
 
   site_config {
     application_stack {
-      python_version = "3.11"
+      python_version = "3.9"  # Changed from 3.11 for better consumption plan compatibility
     }
     cors {
       allowed_origins = var.environment == "prod" ? ["https://*.healthcare.com"] : ["*"]
@@ -129,12 +129,15 @@ resource "azurerm_linux_function_app" "healthcare_function" {
   }
 
   app_settings = {
+    "FUNCTIONS_EXTENSION_VERSION"     = "~3"  # Use v3 for better stability
     "FUNCTIONS_WORKER_RUNTIME"        = "python"
     "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
     "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
     "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
     "ENVIRONMENT"                     = var.environment
     "LOG_LEVEL"                       = var.environment == "prod" ? "WARNING" : "DEBUG"
+    "WEBSITE_RUN_FROM_PACKAGE"        = "1"  # Required for zip deployment
+    "SCM_DO_BUILD_DURING_DEPLOYMENT"  = "false"  # Disable remote build for consumption
   }
 
   depends_on = [
