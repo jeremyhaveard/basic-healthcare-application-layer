@@ -6,9 +6,10 @@ import azure.functions as func
 import os
 
 
-# Azure Functions v2 Programming Model
-# Functions are defined with function.json files and entry points
+# Azure Functions v4 Programming Model
+app = func.FunctionApp()
 
+@app.route(route="health", auth_level=func.AuthLevel.ANONYMOUS)
 def health_check(req: func.HttpRequest) -> func.HttpResponse:
     """
     Health check endpoint that returns a 200 status with hello world message.
@@ -20,7 +21,7 @@ def health_check(req: func.HttpRequest) -> func.HttpResponse:
         "status": "healthy",
         "message": "Hello World",
         "timestamp": datetime.utcnow().isoformat(),
-        "service": "Healthcare File API"
+        "service": "Healthcare File API v4"
     }
     
     return func.HttpResponse(
@@ -29,6 +30,7 @@ def health_check(req: func.HttpRequest) -> func.HttpResponse:
         headers={"Content-Type": "application/json"}
     )
 
+@app.route(route="upload", auth_level=func.AuthLevel.ANONYMOUS)
 def upload_file(req: func.HttpRequest) -> func.HttpResponse:
     """
     File upload endpoint that receives a file from another application

@@ -129,7 +129,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
   }
 
   app_settings = {
-    "FUNCTIONS_EXTENSION_VERSION"     = "~3"  # Use v3 for better stability
+    "FUNCTIONS_EXTENSION_VERSION"     = "~4"  # Use v4 for Python 3.9 support
     "FUNCTIONS_WORKER_RUNTIME"        = "python"
     "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
     "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
