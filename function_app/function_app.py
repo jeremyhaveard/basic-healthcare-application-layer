@@ -5,17 +5,26 @@ from azure.storage.blob import BlobServiceClient
 import azure.functions as func
 import os
 
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Azure Functions v4 Programming Model
 app = func.FunctionApp()
 
-@app.route(route="health", auth_level=func.AuthLevel.ANONYMOUS)
+# Export app for Azure Functions runtime discovery
+__all__ = ['app']
+
+# Log that the app is being initialized
+logger.info("Azure Functions v4 app initialized with HTTP routes")
+
+@app.route(route="health", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
 def health_check(req: func.HttpRequest) -> func.HttpResponse:
     """
     Health check endpoint that returns a 200 status with hello world message.
     This function is used to verify the API is running properly.
     """
-    logging.info('Health check endpoint was called.')
+    logger.info('Health check endpoint was called.')
     
     response_data = {
         "status": "healthy",
@@ -30,7 +39,7 @@ def health_check(req: func.HttpRequest) -> func.HttpResponse:
         headers={"Content-Type": "application/json"}
     )
 
-@app.route(route="upload", auth_level=func.AuthLevel.ANONYMOUS)
+@app.route(route="upload", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
 def upload_file(req: func.HttpRequest) -> func.HttpResponse:
     """
     File upload endpoint that receives a file from another application
