@@ -1,0 +1,29 @@
+# Terraform Variables for Healthcare Application - DEVELOPMENT Environment
+# Azure credentials will come from ARM_* environment variables in GitHub Actions
+
+# Environment Configuration
+environment  = "dev"
+location     = "East US"
+project_name = "healthcare"
+
+# Development environment will use these defaults from variables.tf:
+# - api_management_sku: Consumption_0 (free tier)
+# - function_app_sku: Y1 (consumption)
+# - storage_account_replication: LRS (local redundancy)
+# - function_app_scale_limit: 10 (lower scale)
+# - enable_backups: false
+# - log_retention_days: 7
+
+# Optional overrides (uncomment to override environment defaults)
+# api_management_sku          = "Developer_1"
+# function_app_sku           = "Y1"
+# storage_account_replication = "LRS"
+
+# Tags
+tags = {
+  Project     = "Healthcare Application"
+  Environment = "dev"
+  ManagedBy   = "Terraform"
+  Owner       = "Development Team"
+  CostCenter  = "IT-Development"
+}

@@ -1,149 +1,116 @@
-# Healthcare Infrastructure - Terraform Configuration
+# Healthcare Application Infrastructure
 
-This directory contains the Terraform configuration for the Azure healthcare file upload infrastructure.
+This Terraform configuration supports multiple environments (dev, qa, prod) with environment-specific configurations.
 
-## Features
+## Current Status
+- **Production**: ✅ Active and deployed
+- **QA**: 🚧 Ready to deploy (when needed)
+- **Development**: 🚧 Ready to deploy (when needed)
 
-- **Resilient Deployments**: Handles multiple redeployments and resource deletions gracefully
-- **Lifecycle Management**: Resources have appropriate lifecycle rules to prevent accidental destruction
-- **Import Support**: Helper scripts to import existing resources into Terraform state
-- **Flexible Configuration**: Variables for different environments and configurations
+## Environment Structure
 
-## Quick Start
+### Production (Current)
+- **Resource Group**: `healthcare-content-rg` (maintains existing name)
+- **Function App**: `healthcare-file-api-[suffix]`
+- **API Management**: `healthcare-api-[suffix]`
+- **Storage**: `healthcarestorefv0vlbg2` (maintains existing name)
+- **Replication**: GRS (Geo-redundant)
+- **Scale Limit**: 200 instances
+- **Backups**: Enabled (90 days retention)
 
-### Option 1: Fresh Deployment
+### QA (Future)
+- **Resource Group**: `healthcare-qa-rg-[suffix]`
+- **Function App**: `healthcare-qa-func-[suffix]`
+- **API Management**: `healthcare-qa-api-[suffix]`
+- **Storage**: `healthcareqa[suffix]`
+- **Replication**: LRS (Local redundant)
+- **Scale Limit**: 50 instances
+- **Backups**: Enabled (30 days retention)
 
-If you're starting fresh with no existing resources:
+### Development (Future)
+- **Resource Group**: `healthcare-dev-rg-[suffix]`
+- **Function App**: `healthcare-dev-func-[suffix]`
+- **API Management**: `healthcare-dev-api-[suffix]` (Consumption tier)
+- **Storage**: `healthcaredev[suffix]`
+- **Replication**: LRS (Local redundant)
+- **Scale Limit**: 10 instances
+- **Backups**: Disabled
 
+## Deployment
+
+### Current Production Deployment
 ```bash
-cd infra
-terraform init
+# Uses terraform.tfvars (production defaults)
 terraform plan
 terraform apply
 ```
 
-### Option 2: Existing Resources
+### Future Environment Deployments
 
-If you have existing resources that need to be managed by Terraform:
-
-1. **Check for existing resources:**
-   ```bash
-   ./import_helper.sh
-   ```
-
-2. **Import existing resources (if any):**
-   ```bash
-   # Example commands provided by import_helper.sh
-   terraform import azurerm_resource_group.healthcare_rg /subscriptions/{subscription-id}/resourceGroups/healthcare-content-rg
-   terraform import azurerm_storage_account.healthcare_storage /subscriptions/{subscription-id}/resourceGroups/healthcare-content-rg/providers/Microsoft.Storage/storageAccounts/healthcarestorefv0vlbg2
-   ```
-
-3. **Apply configuration:**
-   ```bash
-   terraform plan
-   terraform apply
-   ```
-
-## Resource Management
-
-### Lifecycle Rules
-
-The configuration includes several lifecycle rules to make deployments more resilient:
-
-- **prevent_destroy**: Applied to critical resources (resource group, storage account, container)
-- **create_before_destroy**: Applied to replaceable resources (function app, API management)
-- **ignore_changes**: Ignores changes to auto-generated tags and dynamic settings
-
-### Resource Naming
-
-- **Resource Group**: Uses fixed name from variable (default: `healthcare-content-rg`)
-- **Storage Account**: Uses fixed name (`healthcarestorefv0vlbg2`)
-- **Function App**: Uses random suffix for uniqueness (`healthcare-file-api-{random}`)
-- **API Management**: Uses random suffix for uniqueness (`healthcare-api-{random}`)
-
-## Configuration Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `environment` | Environment name (dev, staging, prod) | `dev` |
-| `location` | Azure region for resources | `East US` |
-| `resource_group_name` | Name of the resource group | `healthcare-content-rg` |
-
-## Troubleshooting
-
-### Resource Already Exists Error
-
-If you see errors like "A resource with the ID ... already exists", you have two options:
-
-1. **Import the resource** (recommended):
-   ```bash
-   terraform import <resource_type>.<resource_name> <azure_resource_id>
-   ```
-
-2. **Delete the existing resource** (destructive):
-   ```bash
-   az group delete --name healthcare-content-rg --yes
-   ```
-
-### Import Helper
-
-Use the import helper script to identify existing resources:
-
+#### Deploy QA Environment
 ```bash
-./import_helper.sh
+terraform plan -var-file="terraform.tfvars.qa"
+terraform apply -var-file="terraform.tfvars.qa"
 ```
 
-This script will:
-- Check for existing Azure resources
-- Provide exact import commands
-- Show deletion commands if you prefer to start fresh
-
-### Manual Import Commands
-
-If you need to import resources manually:
-
+#### Deploy Development Environment  
 ```bash
-# Resource Group
-terraform import azurerm_resource_group.healthcare_rg /subscriptions/{subscription-id}/resourceGroups/healthcare-content-rg
-
-# Storage Account
-terraform import azurerm_storage_account.healthcare_storage /subscriptions/{subscription-id}/resourceGroups/healthcare-content-rg/providers/Microsoft.Storage/storageAccounts/healthcarestorefv0vlbg2
-
-# Storage Container
-terraform import azurerm_storage_container.healthcare_container https://healthcarestorefv0vlbg2.blob.core.windows.net/healthcare-files
+terraform plan -var-file="terraform.tfvars.dev"
+terraform apply -var-file="terraform.tfvars.dev"
 ```
 
-## CI/CD Integration
+#### Deploy with Environment Variable
+```bash
+export TF_VAR_environment=qa
+terraform plan
+terraform apply
+```
 
-The configuration is designed to work seamlessly with GitHub Actions:
+## Environment Configuration
 
-- **Idempotent**: Can be run multiple times safely
-- **State Management**: Uses appropriate lifecycle rules
-- **Output Values**: Provides all necessary outputs for deployment scripts
+Each environment has predefined defaults in `variables.tf`:
 
-## Security Considerations
+| Setting | Dev | QA | Prod |
+|---------|-----|-----|------|
+| API Management SKU | Consumption_0 | Developer_1 | Developer_1 |
+| Function App SKU | Y1 | Y1 | Y1 |
+| Storage Replication | LRS | LRS | GRS |
+| Scale Limit | 10 | 50 | 200 |
+| Backups | Disabled | 30 days | 90 days |
+| CORS | * | * | *.healthcare.com |
+| Log Level | DEBUG | DEBUG | WARNING |
 
-- **Storage Account**: Uses private containers
-- **Function App**: Configured with CORS for web access
-- **API Management**: Uses consumption tier for cost optimization
-- **Lifecycle Protection**: Critical resources protected from accidental deletion
+## File Structure
 
-## Outputs
+```
+infra/
+├── main.tf                    # Main infrastructure configuration
+├── variables.tf               # Variable definitions with environment defaults
+├── outputs.tf                 # Output definitions
+├── backend.tf                 # Azure backend configuration
+├── terraform.tfvars          # Production configuration (current)
+├── terraform.tfvars.dev      # Development configuration (future)
+├── terraform.tfvars.qa       # QA configuration (future)
+└── README.md                  # This file
+```
 
-The configuration provides the following outputs for use in CI/CD:
+## GitHub Actions
 
-- `resource_group_name`: Name of the resource group
-- `storage_account_name`: Name of the storage account
-- `function_app_name`: Name of the Azure Function App
-- `api_management_gateway_url`: Gateway URL for API Management
-- `file_upload_api_url`: Complete URL for the file upload endpoint
+The current workflow deploys production using `terraform.tfvars`. To add multiple environments:
 
-## Support
+1. Create environment-specific GitHub environments (dev, qa, prod)
+2. Set environment-specific secrets
+3. Modify workflow to use appropriate tfvars file per environment
 
-For issues with the infrastructure deployment:
+## Adding New Environments
 
-1. Check the import helper: `./import_helper.sh`
-2. Review Terraform state: `terraform state list`
-3. Check Azure resources: `az resource list --resource-group healthcare-content-rg`
-4. Validate configuration: `terraform validate`
-5. Plan changes: `terraform plan`
+1. **Add to validation**: Update the validation rule in `variables.tf`
+2. **Add configuration**: Add new environment to `environment_configs` map
+3. **Create tfvars**: Create `terraform.tfvars.[env]` file
+4. **Update workflow**: Add environment-specific deployment jobs
+
+## Security Features
+
+- **Production**: Enhanced security with restricted CORS, GRS storage, extensive backups
+- **Non-Production**: Relaxed settings for development efficiency
+- **All Environments**: HTTPS-only, TLS 1.2 minimum, private storage containers

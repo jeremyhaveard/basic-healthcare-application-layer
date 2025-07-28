@@ -1,0 +1,29 @@
+# Terraform Variables for Healthcare Application - QA Environment
+# Azure credentials will come from ARM_* environment variables in GitHub Actions
+
+# Environment Configuration
+environment  = "qa"
+location     = "East US"
+project_name = "healthcare"
+
+# QA environment will use these defaults from variables.tf:
+# - api_management_sku: Developer_1
+# - function_app_sku: Y1 (consumption)
+# - storage_account_replication: LRS (local redundancy)
+# - function_app_scale_limit: 50 (medium scale)
+# - enable_backups: true
+# - log_retention_days: 30
+
+# Optional overrides (uncomment to override environment defaults)
+# api_management_sku          = "Developer_1"
+# function_app_sku           = "Y1"
+# storage_account_replication = "LRS"
+
+# Tags
+tags = {
+  Project     = "Healthcare Application"
+  Environment = "qa"
+  ManagedBy   = "Terraform"
+  Owner       = "QA Team"
+  CostCenter  = "IT-Quality"
+}
