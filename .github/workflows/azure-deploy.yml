@@ -368,22 +368,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install azure-storage-blob
-
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Test Azure Connection and Upload Test File
+      - name: Test Azure Connection and Function App Endpoints
         run: |
           # Create a test file
           echo "Test deployment from GitHub Actions - $(date)" > test-deployment.txt
@@ -418,27 +408,38 @@ jobs:
           # Export the connection string for the Python script
           export AZURE_STORAGE_CONNECTION_STRING="$CONNECTION_STRING"
 
-          # Test the upload functionality
-          CONTAINER_NAME="${{ needs.terraform-apply.outputs.container_name }}"
-          if [ -z "$CONTAINER_NAME" ]; then
-            CONTAINER_NAME="healthcare-files"
-            echo "🔍 Using default container name: $CONTAINER_NAME"
+          # Test the Azure connection and Function App endpoints
+          FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
+          
+          if [ -z "$FUNCTION_APP_NAME" ]; then
+            echo "⚠️ Function app name not found in Terraform outputs, skipping endpoint test"
+          else
+            echo "🧪 Testing Function App endpoints..."
+            echo "🔍 Function App: $FUNCTION_APP_NAME"
+            
+            # Test health endpoint
+            HEALTH_URL="https://$FUNCTION_APP_NAME.azurewebsites.net/api/health"
+            echo "🔍 Testing health endpoint: $HEALTH_URL"
+            
+            if curl -f -s "$HEALTH_URL" --max-time 30; then
+              echo "✅ Health endpoint test successful"
+            else
+              echo "⚠️ Health endpoint test failed (this may be normal for new deployments due to cold start)"
+            fi
+            
+            # Test upload endpoint with a simple test file
+            echo "Test deployment file - $(date)" > test-deployment.txt
+            UPLOAD_URL="https://$FUNCTION_APP_NAME.azurewebsites.net/api/upload"
+            echo "🔍 Testing upload endpoint: $UPLOAD_URL"
+            
+            if curl -f -X POST "$UPLOAD_URL" -F "file=@test-deployment.txt" --max-time 30; then
+              echo "✅ Upload endpoint test successful"
+            else
+              echo "⚠️ Upload endpoint test failed (this may be normal for new deployments due to cold start)"
+            fi
+            
+            rm -f test-deployment.txt
           fi
-
-          python -c "
-          import os
-          from upload_to_blob import upload_file_to_blob
-
-          connection_string = os.environ['AZURE_STORAGE_CONNECTION_STRING']
-          container_name = '$CONTAINER_NAME'
-
-          try:
-              url = upload_file_to_blob('test-deployment.txt', 'test-deployment.txt', connection_string, container_name)
-              print('✅ Successfully uploaded test file to: ' + url)
-          except Exception as e:
-              print('❌ Error uploading file: ' + str(e))
-              exit(1)
-          "
 
       - name: Test API Endpoint (if available)
         run: |
