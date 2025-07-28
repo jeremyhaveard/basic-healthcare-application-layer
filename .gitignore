@@ -6,6 +6,10 @@
 *.tfvars
 .terraform.lock.hcl
 
+# Azure Function deployment artifacts
+function_app.zip
+*.zip
+
 # Python files
 __pycache__/
 *.py[cod]
