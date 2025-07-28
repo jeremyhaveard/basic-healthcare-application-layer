@@ -131,6 +131,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
   app_settings = {
     "FUNCTIONS_EXTENSION_VERSION"     = "~4"  # Use v4 for Python 3.9 support
     "FUNCTIONS_WORKER_RUNTIME"        = "python"
+    "WEBSITE_PYTHON_DEFAULT_VERSION"  = "3.9"  # Match python_version setting
     "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
     "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
     "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
@@ -139,6 +140,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
     "WEBSITE_RUN_FROM_PACKAGE"        = "1"  # Required for zip deployment
     "SCM_DO_BUILD_DURING_DEPLOYMENT"  = "false"  # Disable remote build for consumption
     "AZURE_FUNCTIONS_PYTHON_PROGRAMMING_MODEL" = "v2"  # v2 programming model for v4 runtime
+    "FUNCTIONS_WORKER_PYTHON_VERSION" = "3.9"  # Explicit Python version for worker
   }
 
   depends_on = [
