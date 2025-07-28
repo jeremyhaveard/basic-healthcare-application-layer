@@ -139,7 +139,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
     "LOG_LEVEL"                       = var.environment == "prod" ? "WARNING" : "DEBUG"
     "WEBSITE_RUN_FROM_PACKAGE"        = "1"  # Required for zip deployment
     "SCM_DO_BUILD_DURING_DEPLOYMENT"  = "false"  # Disable remote build for consumption
-    "AZURE_FUNCTIONS_PYTHON_PROGRAMMING_MODEL" = "v2"  # v2 programming model for v4 runtime
+    # Remove AZURE_FUNCTIONS_PYTHON_PROGRAMMING_MODEL to use default v4 model
     "FUNCTIONS_WORKER_PYTHON_VERSION" = "3.9"  # Explicit Python version for worker
   }
 
