@@ -5,8 +5,6 @@ output "resource_group_name" {
   value       = azurerm_resource_group.healthcare_rg.name
 }
 
-
-
 output "api_management_name" {
   description = "Name of the API Management instance"
   value       = azurerm_api_management.healthcare_apim.name

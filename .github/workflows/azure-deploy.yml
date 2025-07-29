@@ -293,11 +293,16 @@ jobs:
           # Get outputs with error handling
           STORAGE_ACCOUNT_NAME=$(terraform output -raw storage_account_name 2>/dev/null || echo "")
           CONTAINER_NAME=$(terraform output -raw container_name 2>/dev/null || echo "")
-          FUNCTION_APP_NAME=$(terraform output -raw function_app_name 2>/dev/null || echo "")
           API_GATEWAY_URL=$(terraform output -raw api_management_gateway_url 2>/dev/null || echo "")
           
           echo "🔍 Debug - Storage Account Name: '$STORAGE_ACCOUNT_NAME'"
           echo "🔍 Debug - Container Name: '$CONTAINER_NAME'"
+          echo "🔍 Debug - API Gateway URL: '$API_GATEWAY_URL'"
+          
+          # Set GitHub outputs
+          echo "storage_account_name=$STORAGE_ACCOUNT_NAME" >> $GITHUB_OUTPUT
+          echo "container_name=$CONTAINER_NAME" >> $GITHUB_OUTPUT
+          echo "api_management_gateway_url=$API_GATEWAY_URL" >> $GITHUB_OUTPUT
 
 
     outputs:

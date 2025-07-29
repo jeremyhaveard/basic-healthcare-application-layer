@@ -6,18 +6,19 @@ environment  = "qa"
 location     = "East US"
 project_name = "healthcare"
 
-# QA environment will use these defaults from variables.tf:
-# - api_management_sku: Developer_1
-# - function_app_sku: Y1 (consumption)
-# - storage_account_replication: LRS (local redundancy)
-# - function_app_scale_limit: 50 (medium scale)
-# - enable_backups: true
-# - log_retention_days: 30
+# QA Environment Configuration
+# Resource naming: healthcare-qa-*
+# Optimized for: Testing accuracy, moderate cost, production-like settings
+# - api_management_sku: Developer_1 (supports testing features)
+# - storage_replication: LRS (cost-effective)
+# - enable_backups: true (30 days retention)
 
-# Optional overrides (uncomment to override environment defaults)
-# api_management_sku          = "Developer_1"
-# function_app_sku           = "Y1"
-# storage_account_replication = "LRS"
+# Currently commented - will use environment defaults from variables.tf
+# Uncomment and modify as needed for specific QA requirements
+
+# QA-specific overrides (optional - will use environment defaults if not specified)
+# api_management_sku          = "Developer_1"   # Uses qa default: Developer_1
+# storage_account_replication = "LRS"           # Uses qa default: LRS
 
 # Tags
 tags = {

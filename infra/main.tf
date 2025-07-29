@@ -27,7 +27,6 @@ locals {
   
   # Use override values if provided, otherwise use environment defaults
   api_management_sku          = coalesce(var.api_management_sku, local.env_config.api_management_sku)
-  function_app_sku           = coalesce(var.function_app_sku, local.env_config.function_app_sku)
   storage_account_replication = coalesce(var.storage_account_replication, local.env_config.storage_account_replication)
   
   common_tags = merge(var.tags, {
@@ -37,7 +36,7 @@ locals {
 }
 
 # Environment-specific random IDs (maintains existing for prod)
-resource "random_id" "function_suffix" {
+resource "random_id" "suffix" {
   byte_length = 6
   keepers = var.environment == "prod" ? {
     environment    = "dev"  # Keep existing prod values to avoid recreation
@@ -61,24 +60,24 @@ resource "random_id" "apim_suffix" {
 
 # Resource Group per environment
 resource "azurerm_resource_group" "healthcare_rg" {
-  name     = var.environment == "prod" ? "healthcare-content-rg" : "${local.name_prefix}-rg-${random_id.function_suffix.hex}"
+  name     = var.environment == "prod" ? "healthcare-content-rg" : "${local.name_prefix}-rg-${random_id.suffix.hex}"
   location = var.location
   tags     = local.common_tags
 }
 
 # Service Plan per environment
 resource "azurerm_service_plan" "healthcare_plan" {
-  name                = var.environment == "prod" ? "healthcare-function-plan-${random_id.function_suffix.hex}" : "${local.name_prefix}-plan-${random_id.function_suffix.hex}"
+  name                = var.environment == "prod" ? "healthcare-plan-${random_id.suffix.hex}" : "${local.name_prefix}-plan-${random_id.suffix.hex}"
   resource_group_name = azurerm_resource_group.healthcare_rg.name
   location            = azurerm_resource_group.healthcare_rg.location
   os_type             = "Linux"
-  sku_name            = local.function_app_sku
+  sku_name            = "Y1"
   tags                = local.common_tags
 }
 
 # Storage Account per environment
 resource "azurerm_storage_account" "healthcare_storage" {
-  name                     = var.environment == "prod" ? "healthcarestorefv0vlbg2" : "${var.project_name}${var.environment}${random_id.function_suffix.hex}"
+  name                     = var.environment == "prod" ? "healthcarestorefv0vlbg2" : "${var.project_name}${var.environment}${random_id.suffix.hex}"
   resource_group_name      = azurerm_resource_group.healthcare_rg.name
   location                 = azurerm_resource_group.healthcare_rg.location
   account_tier             = "Standard"

@@ -7,16 +7,23 @@ location     = "East US"
 project_name = "healthcare"
 
 # Development environment will use these defaults from variables.tf:
+# Development Environment Configuration
+# Resource naming: healthcare-dev-*
+# Optimized for: Development speed, minimal cost, relaxed security
 # - api_management_sku: Consumption_0 (free tier)
-# - function_app_sku: Y1 (consumption)
-# - storage_account_replication: LRS (local redundancy)
-# - function_app_scale_limit: 10 (lower scale)
-# - enable_backups: false
+# - storage_replication: LRS (cheapest)
+# - enable_backups: false (no backups needed)
+
+# Currently commented - will use environment defaults from variables.tf
+# Uncomment and modify as needed for specific development requirements
+
+# Development-specific overrides (optional - will use environment defaults if not specified)
+# api_management_sku          = "Consumption_0"  # Uses dev default: Consumption_0
+# storage_account_replication = "LRS"            # Uses dev default: LRS
 # - log_retention_days: 7
 
 # Optional overrides (uncomment to override environment defaults)
 # api_management_sku          = "Developer_1"
-# function_app_sku           = "Y1"
 # storage_account_replication = "LRS"
 
 # Tags
