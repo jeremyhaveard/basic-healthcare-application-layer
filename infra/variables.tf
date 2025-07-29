@@ -76,6 +76,20 @@ variable "subscription_id" {
   default     = null
 }
 
+variable "client_id" {
+  description = "Azure Service Principal client ID"
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "client_secret" {
+  description = "Azure Service Principal client secret"
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
 variable "tenant_id" {
   description = "Azure tenant ID"
   type        = string

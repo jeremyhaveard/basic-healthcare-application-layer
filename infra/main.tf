@@ -17,7 +17,14 @@ terraform {
 
 provider "azurerm" {
   features {}
-  # Authentication will use ARM_* environment variables set by GitHub Actions
+  # Use Service Principal authentication with environment variables
+  # These will be set by GitHub Actions using the AZURE_CREDENTIALS secret
+  use_cli                = false
+  use_msi                = false
+  subscription_id        = var.subscription_id
+  client_id              = var.client_id
+  client_secret          = var.client_secret
+  tenant_id              = var.tenant_id
 }
 
 # Local values for environment-specific configuration
