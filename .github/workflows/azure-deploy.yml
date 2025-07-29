@@ -298,81 +298,12 @@ jobs:
           
           echo "🔍 Debug - Storage Account Name: '$STORAGE_ACCOUNT_NAME'"
           echo "🔍 Debug - Container Name: '$CONTAINER_NAME'"
-          echo "🔍 Debug - Function App Name: '$FUNCTION_APP_NAME'"
-          echo "🔍 Debug - API Gateway URL: '$API_GATEWAY_URL'"
-          
-          # Set GitHub outputs
-          echo "storage_account_name=$STORAGE_ACCOUNT_NAME" >> $GITHUB_OUTPUT
-          echo "container_name=$CONTAINER_NAME" >> $GITHUB_OUTPUT
-          echo "function_app_name=$FUNCTION_APP_NAME" >> $GITHUB_OUTPUT
-          echo "api_management_gateway_url=$API_GATEWAY_URL" >> $GITHUB_OUTPUT
+
 
     outputs:
       storage_account_name: ${{ steps.terraform-outputs.outputs.storage_account_name }}
       container_name: ${{ steps.terraform-outputs.outputs.container_name }}
-      function_app_name: ${{ steps.terraform-outputs.outputs.function_app_name }}
-      api_management_gateway_url: ${{ steps.terraform-outputs.outputs.api_management_gateway_url }}
 
-  # Removed deploy-function-app job - no function code exists yet
-  # Function deployment will be added separately when we create function code
 
-  test-infrastructure:
-    name: "Test Infrastructure"
-    runs-on: ubuntu-latest
-    needs: [terraform-apply]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    environment: production
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
 
-      - name: Azure Login
-        uses: azure/login@v1
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Test Infrastructure Deployment
-        run: |
-          echo "🧪 Testing infrastructure deployment..."
-          
-          # Test storage account
-          STORAGE_ACCOUNT_NAME="${{ needs.terraform-apply.outputs.storage_account_name }}"
-          if [ -n "$STORAGE_ACCOUNT_NAME" ]; then
-            echo "✅ Storage account deployed: $STORAGE_ACCOUNT_NAME"
-            
-            # Test storage connectivity
-            az storage account show --name "$STORAGE_ACCOUNT_NAME" --resource-group "healthcare-content-rg" --output none
-            echo "✅ Storage account accessible"
-          else
-            echo "⚠️ Storage account name not found in outputs"
-          fi
-          
-          # Test Function App infrastructure (without function code)
-          FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
-          if [ -n "$FUNCTION_APP_NAME" ]; then
-            echo "✅ Function App deployed: $FUNCTION_APP_NAME"
-            
-            # Test Function App accessibility
-            az functionapp show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --output none
-            echo "✅ Function App accessible"
-            
-            # Check Function App configuration
-            echo "🔍 Function App Runtime Configuration:"
-            az functionapp config show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --query "{linuxFxVersion: linuxFxVersion, state: state}" --output table
-            
-            echo "🔍 Function App Settings (clean check):"
-            az functionapp config appsettings list --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --query "[?contains(name, 'FUNCTIONS_') || contains(name, 'WEBSITE_RUN_FROM_PACKAGE')].{name: name, value: value}" --output table
-          else
-            echo "⚠️ Function App name not found in outputs"
-          fi
-          
-          # Test API Management
-          API_URL="${{ needs.terraform-apply.outputs.api_management_gateway_url }}"
-          if [ -n "$API_URL" ]; then
-            echo "✅ API Management deployed: $API_URL"
-          else
-            echo "⚠️ API Management URL not found in outputs"
-          fi
-          
-          echo "🎯 Infrastructure deployment test completed successfully!"

@@ -28,9 +28,7 @@ variable "environment_configs" {
   description = "Environment-specific configuration settings"
   type = map(object({
     api_management_sku          = string
-    function_app_sku           = string
     storage_account_replication = string
-    function_app_scale_limit   = number
     enable_backups             = bool
     log_retention_days         = number
   }))
@@ -38,25 +36,19 @@ variable "environment_configs" {
   default = {
     dev = {
       api_management_sku          = "Consumption_0"
-      function_app_sku           = "Y1"
       storage_account_replication = "LRS"
-      function_app_scale_limit   = 10
       enable_backups             = false
       log_retention_days         = 7
     }
     qa = {
       api_management_sku          = "Developer_1"
-      function_app_sku           = "Y1"
       storage_account_replication = "LRS"
-      function_app_scale_limit   = 50
       enable_backups             = true
       log_retention_days         = 30
     }
     prod = {
       api_management_sku          = "Developer_1"
-      function_app_sku           = "Y1"
       storage_account_replication = "GRS"
-      function_app_scale_limit   = 200
       enable_backups             = true
       log_retention_days         = 90
     }
@@ -70,11 +62,6 @@ variable "api_management_sku" {
   default     = null
 }
 
-variable "function_app_sku" {
-  description = "SKU for Function App Service Plan (overrides environment default if set)"
-  type        = string
-  default     = null
-}
 
 variable "storage_account_replication" {
   description = "Storage account replication type (overrides environment default if set)"

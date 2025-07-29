@@ -5,15 +5,7 @@ output "resource_group_name" {
   value       = azurerm_resource_group.healthcare_rg.name
 }
 
-output "function_app_name" {
-  description = "Name of the Function App"
-  value       = azurerm_linux_function_app.healthcare_function.name
-}
 
-output "function_app_url" {
-  description = "URL of the Function App"
-  value       = "https://${azurerm_linux_function_app.healthcare_function.name}.azurewebsites.net"
-}
 
 output "api_management_name" {
   description = "Name of the API Management instance"
@@ -35,12 +27,4 @@ output "storage_container_name" {
   value       = azurerm_storage_container.healthcare_container.name
 }
 
-output "health_endpoint" {
-  description = "Health check endpoint URL"
-  value       = "https://${azurerm_linux_function_app.healthcare_function.name}.azurewebsites.net/api/health"
-}
 
-output "upload_endpoint" {
-  description = "Upload endpoint URL"
-  value       = "https://${azurerm_linux_function_app.healthcare_function.name}.azurewebsites.net/api/upload"
-}

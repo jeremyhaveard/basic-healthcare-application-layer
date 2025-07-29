@@ -11,7 +11,6 @@ This Terraform configuration supports multiple environments (dev, qa, prod) with
 
 ### Production (Current)
 - **Resource Group**: `healthcare-content-rg` (maintains existing name)
-- **Function App**: `healthcare-file-api-[suffix]`
 - **API Management**: `healthcare-api-[suffix]`
 - **Storage**: `healthcarestorefv0vlbg2` (maintains existing name)
 - **Replication**: GRS (Geo-redundant)
@@ -20,7 +19,6 @@ This Terraform configuration supports multiple environments (dev, qa, prod) with
 
 ### QA (Future)
 - **Resource Group**: `healthcare-qa-rg-[suffix]`
-- **Function App**: `healthcare-qa-func-[suffix]`
 - **API Management**: `healthcare-qa-api-[suffix]`
 - **Storage**: `healthcareqa[suffix]`
 - **Replication**: LRS (Local redundant)
@@ -29,7 +27,6 @@ This Terraform configuration supports multiple environments (dev, qa, prod) with
 
 ### Development (Future)
 - **Resource Group**: `healthcare-dev-rg-[suffix]`
-- **Function App**: `healthcare-dev-func-[suffix]`
 - **API Management**: `healthcare-dev-api-[suffix]` (Consumption tier)
 - **Storage**: `healthcaredev[suffix]`
 - **Replication**: LRS (Local redundant)
@@ -73,12 +70,8 @@ Each environment has predefined defaults in `variables.tf`:
 | Setting | Dev | QA | Prod |
 |---------|-----|-----|------|
 | API Management SKU | Consumption_0 | Developer_1 | Developer_1 |
-| Function App SKU | Y1 | Y1 | Y1 |
 | Storage Replication | LRS | LRS | GRS |
-| Scale Limit | 10 | 50 | 200 |
 | Backups | Disabled | 30 days | 90 days |
-| CORS | * | * | *.healthcare.com |
-| Log Level | DEBUG | DEBUG | WARNING |
 
 ## File Structure
 

@@ -108,50 +108,6 @@ resource "azurerm_storage_container" "healthcare_container" {
   container_access_type = "private"
 }
 
-# Function App per environment
-resource "azurerm_linux_function_app" "healthcare_function" {
-  name                = var.environment == "prod" ? "healthcare-file-api-${random_id.function_suffix.hex}" : "${local.name_prefix}-func-${random_id.function_suffix.hex}"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  location            = azurerm_resource_group.healthcare_rg.location
-
-  storage_account_name       = azurerm_storage_account.healthcare_storage.name
-  storage_account_access_key = azurerm_storage_account.healthcare_storage.primary_access_key
-  service_plan_id            = azurerm_service_plan.healthcare_plan.id
-
-  site_config {
-    application_stack {
-      python_version = "3.12"  # Use Python 3.12 like the working healthcare-demoo-v2
-    }
-    cors {
-      allowed_origins = var.environment == "prod" ? ["https://*.healthcare.com"] : ["*"]
-    }
-    app_scale_limit = local.env_config.function_app_scale_limit
-  }
-
-  # Clean app settings that match the working healthcare-demoo-v2 Function App
-  app_settings = {
-    "FUNCTIONS_EXTENSION_VERSION"     = "~4"
-    "FUNCTIONS_WORKER_RUNTIME"        = "python"
-    "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
-    "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
-    "ENVIRONMENT"                     = var.environment
-    "LOG_LEVEL"                       = var.environment == "prod" ? "WARNING" : "DEBUG"
-    # Do NOT set WEBSITE_RUN_FROM_PACKAGE - this was causing conflicts
-    # Do NOT set SCM_DO_BUILD_DURING_DEPLOYMENT
-    # Do NOT set AzureWebJobsFeatureFlags
-    # Do NOT set WEBSITE_PYTHON_DEFAULT_VERSION
-    # Do NOT set FUNCTIONS_WORKER_PYTHON_VERSION
-    # Keep minimal settings like the working Function App
-  }
-
-  depends_on = [
-    azurerm_service_plan.healthcare_plan,
-    azurerm_storage_account.healthcare_storage,
-    azurerm_storage_container.healthcare_container
-  ]
-
-  tags = local.common_tags
-}
 
 # API Management per environment
 resource "azurerm_api_management" "healthcare_apim" {
