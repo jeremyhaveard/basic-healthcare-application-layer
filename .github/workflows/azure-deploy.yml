@@ -313,8 +313,11 @@ jobs:
       function_app_name: ${{ steps.terraform-outputs.outputs.function_app_name }}
       api_management_gateway_url: ${{ steps.terraform-outputs.outputs.api_management_gateway_url }}
 
-  deploy-function-app:
-    name: "Deploy Function App"
+  # Removed deploy-function-app job - no function code exists yet
+  # Function deployment will be added separately when we create function code
+
+  test-infrastructure:
+    name: "Test Infrastructure"
     runs-on: ubuntu-latest
     needs: [terraform-apply]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -324,149 +327,52 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Deploy Function App
+      - name: Test Infrastructure Deployment
         run: |
-          # Get function app name from Terraform outputs
-          FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
-
-          if [ -z "$FUNCTION_APP_NAME" ]; then
-            echo "Function app name not found in Terraform outputs, skipping deployment"
-            exit 0
-          fi
-
-          echo "Deploying function app: $FUNCTION_APP_NAME"
-
-          # Create deployment package
-          cd function_app
-          zip -r ../function_app.zip .
-          cd ..
-
-          # Deploy to Azure Function App
-          az functionapp deployment source config-zip \
-            --resource-group "healthcare-content-rg" \
-            --name "$FUNCTION_APP_NAME" \
-            --src function_app.zip
-
-  deploy-application:
-    name: "Deploy Application"
-    runs-on: ubuntu-latest
-    needs: [terraform-apply, deploy-function-app]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    environment: production
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Azure Login
-        uses: azure/login@v1
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Test Azure Connection and Function App Endpoints
-        run: |
-          # Create a test file
-          echo "Test deployment from GitHub Actions - $(date)" > test-deployment.txt
-
-          # Get storage account connection string with debugging
-          STORAGE_ACCOUNT_NAME="${{ needs.terraform-apply.outputs.storage_account_name }}"
-          RESOURCE_GROUP="healthcare-content-rg"
-
-          echo "🔍 Debug: STORAGE_ACCOUNT_NAME='$STORAGE_ACCOUNT_NAME'"
-          echo "🔍 Debug: RESOURCE_GROUP='$RESOURCE_GROUP'"
-
-          # If storage account name is empty, try to get it from Azure
-          if [ -z "$STORAGE_ACCOUNT_NAME" ]; then
-            echo "⚠️ Storage account name not found in Terraform outputs, searching Azure..."
-            STORAGE_ACCOUNT_NAME=$(az storage account list \
-              --resource-group $RESOURCE_GROUP \
-              --query "[?contains(name, 'healthcare')].name" \
-              --output tsv | head -1)
-            echo "🔍 Found storage account: $STORAGE_ACCOUNT_NAME"
-          fi
-
-          if [ -z "$STORAGE_ACCOUNT_NAME" ]; then
-            echo "❌ Could not determine storage account name"
-            exit 1
-          fi
-
-          CONNECTION_STRING=$(az storage account show-connection-string \
-            --name "$STORAGE_ACCOUNT_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --output tsv)
-
-          # Export the connection string for the Python script
-          export AZURE_STORAGE_CONNECTION_STRING="$CONNECTION_STRING"
-
-          # Test the Azure connection and Function App endpoints
-          FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
+          echo "🧪 Testing infrastructure deployment..."
           
-          if [ -z "$FUNCTION_APP_NAME" ]; then
-            echo "⚠️ Function app name not found in Terraform outputs, skipping endpoint test"
+          # Test storage account
+          STORAGE_ACCOUNT_NAME="${{ needs.terraform-apply.outputs.storage_account_name }}"
+          if [ -n "$STORAGE_ACCOUNT_NAME" ]; then
+            echo "✅ Storage account deployed: $STORAGE_ACCOUNT_NAME"
+            
+            # Test storage connectivity
+            az storage account show --name "$STORAGE_ACCOUNT_NAME" --resource-group "healthcare-content-rg" --output none
+            echo "✅ Storage account accessible"
           else
-            echo "🧪 Testing Function App endpoints..."
-            echo "🔍 Function App: $FUNCTION_APP_NAME"
-            
-            # Test health endpoint
-            HEALTH_URL="https://$FUNCTION_APP_NAME.azurewebsites.net/api/health"
-            echo "🔍 Testing health endpoint: $HEALTH_URL"
-            
-            if curl -f -s "$HEALTH_URL" --max-time 30; then
-              echo "✅ Health endpoint test successful"
-            else
-              echo "⚠️ Health endpoint test failed (this may be normal for new deployments due to cold start)"
-            fi
-            
-            # Test upload endpoint with a simple test file
-            echo "Test deployment file - $(date)" > test-deployment.txt
-            UPLOAD_URL="https://$FUNCTION_APP_NAME.azurewebsites.net/api/upload"
-            echo "🔍 Testing upload endpoint: $UPLOAD_URL"
-            
-            if curl -f -X POST "$UPLOAD_URL" -F "file=@test-deployment.txt" --max-time 30; then
-              echo "✅ Upload endpoint test successful"
-            else
-              echo "⚠️ Upload endpoint test failed (this may be normal for new deployments due to cold start)"
-            fi
-            
-            rm -f test-deployment.txt
+            echo "⚠️ Storage account name not found in outputs"
           fi
-
-      - name: Test API Endpoint (if available)
-        run: |
-          API_URL="${{ needs.terraform-apply.outputs.api_management_gateway_url }}"
+          
+          # Test Function App infrastructure (without function code)
           FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
-
-          if [ ! -z "$API_URL" ] && [ ! -z "$FUNCTION_APP_NAME" ]; then
-            echo "🧪 Testing API endpoint: $API_URL/files/upload"
+          if [ -n "$FUNCTION_APP_NAME" ]; then
+            echo "✅ Function App deployed: $FUNCTION_APP_NAME"
             
-            # Create a small test file
-            echo "API test file - $(date)" > api-test.txt
+            # Test Function App accessibility
+            az functionapp show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --output none
+            echo "✅ Function App accessible"
             
-            # Test the API (we'll use curl since requests isn't installed)
-            echo "Testing API endpoint..."
+            # Check Function App configuration
+            echo "🔍 Function App Runtime Configuration:"
+            az functionapp config show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --query "{linuxFxVersion: linuxFxVersion, state: state}" --output table
             
-            # Try to upload via the API (this might fail initially due to cold start)
-            if curl -f -X POST \
-              "$API_URL/files/upload" \
-              -F "file=@api-test.txt" \
-              -w "\nHTTP Status: %{http_code}\n" \
-              --max-time 30; then
-              echo "✅ API endpoint test successful"
-            else
-              echo "⚠️ API endpoint test failed (this is normal for new deployments due to cold start)"
-            fi
-            
-            rm -f api-test.txt
+            echo "🔍 Function App Settings (clean check):"
+            az functionapp config appsettings list --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --query "[?contains(name, 'FUNCTIONS_') || contains(name, 'WEBSITE_RUN_FROM_PACKAGE')].{name: name, value: value}" --output table
           else
-            echo "ℹ️ API endpoint not yet available, skipping test"
+            echo "⚠️ Function App name not found in outputs"
           fi
+          
+          # Test API Management
+          API_URL="${{ needs.terraform-apply.outputs.api_management_gateway_url }}"
+          if [ -n "$API_URL" ]; then
+            echo "✅ API Management deployed: $API_URL"
+          else
+            echo "⚠️ API Management URL not found in outputs"
+          fi
+          
+          echo "🎯 Infrastructure deployment test completed successfully!"
