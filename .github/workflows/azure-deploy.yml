@@ -376,18 +376,3 @@ jobs:
           fi
           
           echo "🎯 Infrastructure deployment test completed successfully!"
-          
-          # Clean up old deployment artifacts to keep storage tidy
-          echo "🧹 Cleaning up old deployment artifacts..."
-          STORAGE_ACCOUNT_NAME="${{ needs.terraform-apply.outputs.storage_account_name }}"
-          if [ -n "$STORAGE_ACCOUNT_NAME" ]; then
-            # Clean up old function deployment packages (keep storage lean)
-            echo "🗑️ Removing old function deployment packages..."
-            az storage blob delete-batch \
-              --source function-releases \
-              --account-name "$STORAGE_ACCOUNT_NAME" \
-              --pattern "*.zip" \
-              --output none 2>/dev/null || echo "No old deployment packages to clean"
-            
-            echo "✅ Storage cleanup completed"
-          fi
