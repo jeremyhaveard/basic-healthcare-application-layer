@@ -347,16 +347,55 @@ jobs:
           
           FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
           
+          echo "🔍 Checking Function App status..."
+          az functionapp show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --output table || {
+            echo "❌ Function App not found. Terraform deployment may have failed."
+            exit 1
+          }
+          
+          # Wait for Function App to be fully ready
+          echo "⏳ Waiting for Function App to be ready..."
+          sleep 60
+          
           # Create deployment package
           cd function_app
-          zip -r ../function_app.zip . -x "*.pyc" "__pycache__/*" ".git/*"
+          echo "📦 Creating deployment package..."
+          zip -r ../function_app.zip . -x "*.pyc" "__pycache__/*" ".git/*" "*.zip"
           cd ..
           
-          # Deploy using Azure CLI
-          az functionapp deployment source config-zip \
+          # Alternative deployment method using REST API if ZIP deployment fails
+          echo "🚀 Attempting ZIP deployment..."
+          if ! az functionapp deployment source config-zip \
             --resource-group "healthcare-content-rg" \
             --name "$FUNCTION_APP_NAME" \
-            --src "function_app.zip"
+            --src "function_app.zip"; then
+            
+            echo "⚠️ ZIP deployment failed, trying alternative method..."
+            
+            # Get publish profile and use direct kudu deployment
+            echo "📥 Getting publish profile..."
+            PUBLISH_PROFILE=$(az functionapp deployment list-publishing-profiles \
+              --name "$FUNCTION_APP_NAME" \
+              --resource-group "healthcare-content-rg" \
+              --xml)
+            
+            # Extract site URL and credentials from publish profile
+            KUDU_URL=$(echo "$PUBLISH_PROFILE" | grep -oP 'publishUrl="\K[^"]*' | head -1)
+            USERNAME=$(echo "$PUBLISH_PROFILE" | grep -oP 'userName="\K[^"]*' | head -1)
+            PASSWORD=$(echo "$PUBLISH_PROFILE" | grep -oP 'userPWD="\K[^"]*' | head -1)
+            
+            if [ -n "$KUDU_URL" ] && [ -n "$USERNAME" ] && [ -n "$PASSWORD" ]; then
+              echo "🔧 Using Kudu API deployment..."
+              curl -X POST \
+                -u "$USERNAME:$PASSWORD" \
+                -H "Content-Type: application/zip" \
+                --data-binary @function_app.zip \
+                "https://$KUDU_URL/api/zipdeploy"
+            else
+              echo "❌ Could not extract publish profile credentials"
+              exit 1
+            fi
+          fi
           
           echo "✅ Function App deployed successfully!"
 
