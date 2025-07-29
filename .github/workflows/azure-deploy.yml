@@ -277,8 +277,27 @@ jobs:
           echo "🚀 Applying Terraform configuration..."
           echo "ℹ️  Terraform will create all infrastructure with clean state"
           
-          # Simple apply with auto-approve - state should be clean at this point
-          terraform apply -auto-approve -input=false
+          # Apply with error handling
+          if terraform apply -auto-approve -input=false; then
+            echo "✅ Terraform apply completed successfully!"
+            
+            # Verify resources were created
+            echo "🔍 Verifying created resources..."
+            terraform state list || echo "Warning: Could not list state"
+            
+          else
+            echo "❌ Terraform apply failed!"
+            echo "🔍 Checking what went wrong..."
+            
+            # Show any resources that might have been partially created
+            terraform state list || echo "No state file found"
+            
+            # Try to get more details
+            echo "🔍 Last terraform output:"
+            terraform show -no-color || echo "Could not show terraform state"
+            
+            exit 1
+          fi
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
           ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
@@ -289,6 +308,14 @@ jobs:
         id: terraform-outputs
         run: |
           echo "🔍 Getting Terraform outputs..."
+          
+          # Check if terraform state is available
+          if ! terraform state list >/dev/null 2>&1; then
+            echo "❌ No Terraform state found! Apply may have failed."
+            exit 1
+          fi
+          
+          echo "✅ Terraform state exists, extracting outputs..."
           
           # Get outputs with error handling
           STORAGE_ACCOUNT_NAME=$(terraform output -raw storage_account_name 2>/dev/null || echo "")
@@ -301,11 +328,23 @@ jobs:
           echo "🔍 Debug - Function App Name: '$FUNCTION_APP_NAME'"
           echo "🔍 Debug - API Gateway URL: '$API_GATEWAY_URL'"
           
+          # Validate critical outputs
+          if [ -z "$FUNCTION_APP_NAME" ]; then
+            echo "❌ Function App name is empty!"
+            echo "🔍 Available Terraform outputs:"
+            terraform output || echo "No outputs available"
+            echo "🔍 Terraform state resources:"
+            terraform state list || echo "No state resources"
+            exit 1
+          fi
+          
           # Set GitHub outputs
           echo "storage_account_name=$STORAGE_ACCOUNT_NAME" >> $GITHUB_OUTPUT
           echo "container_name=$CONTAINER_NAME" >> $GITHUB_OUTPUT
           echo "function_app_name=$FUNCTION_APP_NAME" >> $GITHUB_OUTPUT
           echo "api_management_gateway_url=$API_GATEWAY_URL" >> $GITHUB_OUTPUT
+          
+          echo "✅ All outputs set successfully!"
 
 
     outputs:
@@ -389,9 +428,14 @@ jobs:
           
           if [ -z "$FUNCTION_APP_NAME" ]; then
             echo "❌ Function App name is empty! Terraform outputs may have failed."
-            echo "🔍 Checking Terraform outputs..."
-            cd infra
-            terraform output || echo "No outputs available"
+            echo "🔍 Debug - All job outputs:"
+            echo "   storage_account_name: '${{ needs.terraform-apply.outputs.storage_account_name }}'"
+            echo "   container_name: '${{ needs.terraform-apply.outputs.container_name }}'"
+            echo "   function_app_name: '${{ needs.terraform-apply.outputs.function_app_name }}'"
+            echo "   api_management_gateway_url: '${{ needs.terraform-apply.outputs.api_management_gateway_url }}'"
+            
+            echo "🔍 Checking if Terraform apply job completed successfully..."
+            echo "   Job status should be 'success' for outputs to be available"
             exit 1
           fi
           
