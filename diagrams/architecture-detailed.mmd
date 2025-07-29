@@ -31,8 +31,8 @@ graph TB
             StorageNSG[🛡️ Storage NSG<br/>HTTPS from Compute ✅<br/>Deny All Others ❌<br/>Micro-segmentation]
             
             %% Storage Resources
-            Storage[(🗄️ Storage Account<br/>healthcarestorefv0vlbg2<br/>Standard GRS<br/>Network Rules: Deny All<br/>TLS 1.2 Required<br/>$20.00/month)]
-            Container[📁 healthcare-files<br/>Private Container<br/>HIPAA Compliant]
+            Storage[(🗄️ Storage Account<br/>healthcarestorefv0vlbg2<br/>Standard GRS<br/>Network Rules: TEMPORARILY DISABLED<br/>TLS 1.2 Required<br/>$20.00/month)]
+            Container[📁 healthcare-files<br/>Private Container<br/>TEMPORARILY UNMANAGED<br/>HIPAA Compliant]
             
             %% Network Resources
             PublicIP[🌐 Static Public IP<br/>healthcare-vpn-gateway-pip<br/>Standard SKU<br/>$3.65/month]
@@ -75,7 +75,7 @@ graph TB
         VNetIntegration[🌐 VNet Integration<br/>API Management External Mode]
         ServiceEndpointSec[🔗 Service Endpoints<br/>Private Azure Service Access]
         NSGRules[🛡️ NSG Rules<br/>Layer 4 Firewall Protection]
-        NetworkRules[🔒 Storage Network Rules<br/>Deny All + VNet Exception]
+        NetworkRules[🔒 Storage Network Rules<br/>TEMPORARILY DISABLED<br/>Pending Permission Fix]
     end
     
     %% Styling
