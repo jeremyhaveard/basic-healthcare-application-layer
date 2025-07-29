@@ -281,21 +281,22 @@ resource "azurerm_storage_account" "healthcare_storage" {
   account_replication_type = local.storage_account_replication
 
   # Enable advanced features for production
-  https_traffic_only_enabled      = true
-  min_tls_version                = "TLS1_2"
-  public_network_access_enabled  = true
+  https_traffic_only_enabled              = true
+  min_tls_version                        = "TLS1_2"
+  public_network_access_enabled          = true
+  allow_nested_items_to_be_public        = true
+  shared_access_key_enabled              = true
 
-  # Network rules for secure access
-  # Note: During initial deployment, we allow public access to avoid 403 errors
-  # This can be tightened after initial deployment if needed
-  network_rules {
-    default_action = "Allow"
-    bypass         = ["AzureServices"]
-    virtual_network_subnet_ids = [
-      azurerm_subnet.compute_subnet.id,
-      azurerm_subnet.storage_subnet.id
-    ]
-  }
+  # Temporarily disable network restrictions for initial deployment
+  # This resolves 403 authorization errors during Terraform operations
+  # network_rules {
+  #   default_action = "Allow"
+  #   bypass         = ["AzureServices"]
+  #   virtual_network_subnet_ids = [
+  #     azurerm_subnet.compute_subnet.id,
+  #     azurerm_subnet.storage_subnet.id
+  #   ]
+  # }
 
   # Additional production features
   dynamic "blob_properties" {
@@ -317,7 +318,27 @@ resource "azurerm_storage_container" "healthcare_container" {
   container_access_type = "private"
 
   depends_on = [azurerm_storage_account.healthcare_storage]
+
+  # Allow recreation if there are permission issues
+  lifecycle {
+    create_before_destroy = true
+  }
 }
+
+# Optional: Re-enable network restrictions after initial deployment
+# Uncomment this resource after the first successful deployment
+# resource "azurerm_storage_account_network_rules" "healthcare_storage_network_rules" {
+#   storage_account_id = azurerm_storage_account.healthcare_storage.id
+#   
+#   default_action = "Deny"
+#   bypass         = ["AzureServices"]
+#   virtual_network_subnet_ids = [
+#     azurerm_subnet.compute_subnet.id,
+#     azurerm_subnet.storage_subnet.id
+#   ]
+#   
+#   depends_on = [azurerm_storage_container.healthcare_container]
+# }
 
 # API Management per environment (External mode with VNet integration)
 resource "azurerm_api_management" "healthcare_apim" {
