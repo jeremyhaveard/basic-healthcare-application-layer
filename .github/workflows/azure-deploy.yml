@@ -385,15 +385,75 @@ jobs:
           
           FUNCTION_APP_NAME="${{ needs.terraform-apply.outputs.function_app_name }}"
           
-          echo "🔍 Checking Function App status..."
-          az functionapp show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --output table || {
-            echo "❌ Function App not found. Terraform deployment may have failed."
-            exit 1
-          }
+          echo "🔍 Debug - Function App Name: '$FUNCTION_APP_NAME'"
           
-          # Wait for Function App to be fully ready
-          echo "⏳ Waiting for Function App to be ready..."
-          sleep 60
+          if [ -z "$FUNCTION_APP_NAME" ]; then
+            echo "❌ Function App name is empty! Terraform outputs may have failed."
+            echo "🔍 Checking Terraform outputs..."
+            cd infra
+            terraform output || echo "No outputs available"
+            exit 1
+          fi
+          
+          echo "🔍 Checking if resource group exists..."
+          if ! az group exists --name "healthcare-content-rg"; then
+            echo "❌ Resource group 'healthcare-content-rg' not found!"
+            echo "🔍 Listing available resource groups..."
+            az group list --output table
+            exit 1
+          fi
+          
+          echo "🔍 Checking Function App status..."
+          echo "   Resource Group: healthcare-content-rg"
+          echo "   Function App: $FUNCTION_APP_NAME"
+          
+          # Try to get basic info first, with better error handling
+          if ! az resource show \
+            --resource-group "healthcare-content-rg" \
+            --name "$FUNCTION_APP_NAME" \
+            --resource-type "Microsoft.Web/sites" \
+            --output table; then
+            
+            echo "❌ Function App resource not found. Let's investigate..."
+            echo "🔍 Listing all resources in the resource group..."
+            az resource list --resource-group "healthcare-content-rg" --output table
+            
+            echo "🔍 Checking if there are any Function Apps in the resource group..."
+            az functionapp list --resource-group "healthcare-content-rg" --output table || echo "No Function Apps found"
+            
+            exit 1
+          fi
+          
+          echo "✅ Function App resource exists!"
+          
+          # Wait for Function App to be fully ready with retry logic
+          echo "⏳ Waiting for Function App to be fully provisioned..."
+          MAX_ATTEMPTS=10
+          ATTEMPT=1
+          
+          while [ $ATTEMPT -le $MAX_ATTEMPTS ]; do
+            echo "   Attempt $ATTEMPT/$MAX_ATTEMPTS: Checking Function App readiness..."
+            
+            if az functionapp show --name "$FUNCTION_APP_NAME" --resource-group "healthcare-content-rg" --output none 2>/dev/null; then
+              echo "✅ Function App is ready for deployment!"
+              break
+            else
+              if [ $ATTEMPT -eq $MAX_ATTEMPTS ]; then
+                echo "❌ Function App failed to become ready after $MAX_ATTEMPTS attempts"
+                echo "🔍 Final status check..."
+                az resource show \
+                  --resource-group "healthcare-content-rg" \
+                  --name "$FUNCTION_APP_NAME" \
+                  --resource-type "Microsoft.Web/sites" \
+                  --query "{name:name,location:location,kind:kind,state:properties.state}" \
+                  --output table || echo "Could not get resource details"
+                exit 1
+              fi
+              echo "   Function App not ready yet, waiting 30 seconds..."
+              sleep 30
+              ATTEMPT=$((ATTEMPT + 1))
+            fi
+          done
           
           # Create deployment package
           cd function_app
