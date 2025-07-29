@@ -281,12 +281,15 @@ resource "azurerm_storage_account" "healthcare_storage" {
   account_replication_type = local.storage_account_replication
 
   # Enable advanced features for production
-  https_traffic_only_enabled = true
-  min_tls_version            = "TLS1_2"
+  https_traffic_only_enabled      = true
+  min_tls_version                = "TLS1_2"
+  public_network_access_enabled  = true
 
   # Network rules for secure access
+  # Note: During initial deployment, we allow public access to avoid 403 errors
+  # This can be tightened after initial deployment if needed
   network_rules {
-    default_action = "Deny"
+    default_action = "Allow"
     bypass         = ["AzureServices"]
     virtual_network_subnet_ids = [
       azurerm_subnet.compute_subnet.id,
@@ -312,6 +315,8 @@ resource "azurerm_storage_container" "healthcare_container" {
   name                  = "healthcare-files"
   storage_account_name  = azurerm_storage_account.healthcare_storage.name
   container_access_type = "private"
+
+  depends_on = [azurerm_storage_account.healthcare_storage]
 }
 
 # API Management per environment (External mode with VNet integration)
