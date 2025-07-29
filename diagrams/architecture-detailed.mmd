@@ -1,0 +1,96 @@
+%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#ffffff', 'primaryTextColor': '#000000', 'primaryBorderColor': '#cccccc', 'lineColor': '#666666', 'secondaryColor': '#f8f9fa', 'tertiaryColor': '#f1f3f4', 'background': '#ffffff', 'mainBkg': '#ffffff', 'secondBkg': '#f8f9fa', 'tertiaryBkg': '#f1f3f4'}}}%%
+graph TB
+    %% External entities
+    Internet[🌐 Internet<br/>Public Access]
+    OnPrem[🏢 On-Premises<br/>Corporate Network]
+    
+    %% Azure Infrastructure
+    subgraph Azure["☁️ Azure Subscription - East US"]
+        
+        subgraph RG["📦 healthcare-content-rg"]
+            
+            %% Virtual Network and Subnets
+            subgraph VNet["🌐 healthcare-vnet (10.0.0.0/16)"]
+                
+                subgraph ComputeSubnet["💻 Compute Subnet (10.0.1.0/24)"]
+                    APIM[🚪 API Management<br/>healthcare-api-36c5b57b<br/>Developer_1 SKU<br/>External VNet Mode<br/>$547.50/month]
+                end
+                
+                subgraph StorageSubnet["📦 Storage Subnet (10.0.2.0/24)"]
+                    ServiceEndpoints[🔗 Service Endpoints<br/>Microsoft.Storage<br/>Microsoft.KeyVault<br/>Microsoft.Sql]
+                end
+                
+                subgraph GatewaySubnet["🚪 GatewaySubnet (10.0.255.0/27)"]
+                    VPNGateway[🔐 VPN Gateway<br/>healthcare-vpn-gateway<br/>VpnGw1 SKU<br/>Route-based<br/>$165.00/month]
+                end
+                
+            end
+            
+            %% Security Groups
+            ComputeNSG[🛡️ Compute NSG<br/>HTTPS:443 ✅<br/>HTTP:80 ✅<br/>APIM Mgmt:3443 ✅<br/>Source: Any → APIM]
+            StorageNSG[🛡️ Storage NSG<br/>HTTPS from Compute ✅<br/>Deny All Others ❌<br/>Micro-segmentation]
+            
+            %% Storage Resources
+            Storage[(🗄️ Storage Account<br/>healthcarestorefv0vlbg2<br/>Standard GRS<br/>Network Rules: Deny All<br/>TLS 1.2 Required<br/>$20.00/month)]
+            Container[📁 healthcare-files<br/>Private Container<br/>HIPAA Compliant]
+            
+            %% Network Resources
+            PublicIP[🌐 Static Public IP<br/>healthcare-vpn-gateway-pip<br/>Standard SKU<br/>$3.65/month]
+            
+        end
+    end
+    
+    %% External Connections
+    Internet --> APIM
+    OnPrem <-->|IPSec VPN Tunnel| PublicIP
+    
+    %% Internal Network Flow
+    VPNGateway --> PublicIP
+    APIM -.->|Secure Backend Access| ServiceEndpoints
+    ServiceEndpoints -.->|Private Access| Storage
+    Storage --> Container
+    
+    %% Security Associations
+    ComputeNSG -.->|Protects| ComputeSubnet
+    StorageNSG -.->|Protects| StorageSubnet
+    ComputeSubnet -.->|Service Endpoints| StorageSubnet
+    
+    %% Cost Summary
+    subgraph CostSummary["💰 Monthly Cost: $736.15"]
+        APIMCost[API Management: 74%]
+        VPNCost[VPN Gateway: 22%]
+        StorageCost[Storage: 3%]
+        PublicIPCost[Public IP: 1%]
+    end
+    
+    %% Security Zones
+    subgraph SecurityZones["🛡️ Security Architecture"]
+        DMZ[🌐 DMZ Zone<br/>External API Access<br/>Public Internet → APIM]
+        Internal[🔒 Internal Zone<br/>Private Storage Access<br/>Service Endpoints Only]
+        Management[🔐 Management Zone<br/>VPN Access<br/>Administrative Tasks]
+    end
+    
+    %% Network Security Features
+    subgraph NetworkSecurity["🔐 Network Security Features"]
+        VNetIntegration[🌐 VNet Integration<br/>API Management External Mode]
+        ServiceEndpointSec[🔗 Service Endpoints<br/>Private Azure Service Access]
+        NSGRules[🛡️ NSG Rules<br/>Layer 4 Firewall Protection]
+        NetworkRules[🔒 Storage Network Rules<br/>Deny All + VNet Exception]
+    end
+    
+    %% Styling
+    classDef azureResource fill:#0078d4,stroke:#fff,stroke-width:2px,color:#fff
+    classDef networkResource fill:#00bcf2,stroke:#fff,stroke-width:2px,color:#fff
+    classDef securityResource fill:#ff6b6b,stroke:#fff,stroke-width:2px,color:#fff
+    classDef storageResource fill:#68d391,stroke:#fff,stroke-width:2px,color:#fff
+    classDef externalResource fill:#ffd93d,stroke:#333,stroke-width:2px,color:#333
+    classDef costResource fill:#9c27b0,stroke:#fff,stroke-width:2px,color:#fff
+    classDef securityZone fill:#ff9800,stroke:#fff,stroke-width:2px,color:#fff
+    
+    class APIM,VPNGateway azureResource
+    class VNet,ComputeSubnet,StorageSubnet,GatewaySubnet,PublicIP,ServiceEndpoints networkResource
+    class ComputeNSG,StorageNSG,VNetIntegration,ServiceEndpointSec,NSGRules,NetworkRules securityResource
+    class Storage,Container storageResource
+    class Internet,OnPrem externalResource
+    class APIMCost,VPNCost,StorageCost,PublicIPCost costResource
+    class DMZ,Internal,Management securityZone
