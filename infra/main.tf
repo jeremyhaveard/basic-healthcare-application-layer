@@ -120,7 +120,7 @@ resource "azurerm_linux_function_app" "healthcare_function" {
 
   site_config {
     application_stack {
-      python_version = "3.9"  # Changed from 3.11 for better consumption plan compatibility
+      python_version = "3.12"  # Use Python 3.12 like the working healthcare-demoo-v2
     }
     cors {
       allowed_origins = var.environment == "prod" ? ["https://*.healthcare.com"] : ["*"]
@@ -128,19 +128,20 @@ resource "azurerm_linux_function_app" "healthcare_function" {
     app_scale_limit = local.env_config.function_app_scale_limit
   }
 
+  # Clean app settings that match the working healthcare-demoo-v2 Function App
   app_settings = {
-    "FUNCTIONS_EXTENSION_VERSION"     = "~4"  # Use v4 for Python 3.9 support
+    "FUNCTIONS_EXTENSION_VERSION"     = "~4"
     "FUNCTIONS_WORKER_RUNTIME"        = "python"
-    "WEBSITE_PYTHON_DEFAULT_VERSION"  = "3.9"  # Match python_version setting
-    "AzureWebJobsFeatureFlags"        = "EnableWorkerIndexing"
     "AZURE_STORAGE_CONNECTION_STRING" = azurerm_storage_account.healthcare_storage.primary_connection_string
     "HEALTHCARE_CONTAINER_NAME"       = azurerm_storage_container.healthcare_container.name
     "ENVIRONMENT"                     = var.environment
     "LOG_LEVEL"                       = var.environment == "prod" ? "WARNING" : "DEBUG"
-    "WEBSITE_RUN_FROM_PACKAGE"        = "1"  # Required for zip deployment
-    "SCM_DO_BUILD_DURING_DEPLOYMENT"  = "false"  # Disable remote build for consumption
-    # Remove AZURE_FUNCTIONS_PYTHON_PROGRAMMING_MODEL to use default v4 model
-    "FUNCTIONS_WORKER_PYTHON_VERSION" = "3.9"  # Explicit Python version for worker
+    # Do NOT set WEBSITE_RUN_FROM_PACKAGE - this was causing conflicts
+    # Do NOT set SCM_DO_BUILD_DURING_DEPLOYMENT
+    # Do NOT set AzureWebJobsFeatureFlags
+    # Do NOT set WEBSITE_PYTHON_DEFAULT_VERSION
+    # Do NOT set FUNCTIONS_WORKER_PYTHON_VERSION
+    # Keep minimal settings like the working Function App
   }
 
   depends_on = [
