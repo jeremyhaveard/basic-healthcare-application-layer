@@ -4,7 +4,7 @@ variable "environment" {
   description = "Environment name (dev, qa, prod)"
   type        = string
   default     = "prod"
-  
+
   validation {
     condition     = contains(["dev", "qa", "prod"], var.environment)
     error_message = "Environment must be one of: dev, qa, prod."
@@ -29,28 +29,28 @@ variable "environment_configs" {
   type = map(object({
     api_management_sku          = string
     storage_account_replication = string
-    enable_backups             = bool
-    log_retention_days         = number
+    enable_backups              = bool
+    log_retention_days          = number
   }))
-  
+
   default = {
     dev = {
-      api_management_sku          = "Consumption_0"
+      api_management_sku          = "Developer_1" # VNet integration requires Developer or higher
       storage_account_replication = "LRS"
-      enable_backups             = false
-      log_retention_days         = 7
+      enable_backups              = false
+      log_retention_days          = 7
     }
     qa = {
       api_management_sku          = "Developer_1"
       storage_account_replication = "LRS"
-      enable_backups             = true
-      log_retention_days         = 30
+      enable_backups              = true
+      log_retention_days          = 30
     }
     prod = {
-      api_management_sku          = "Developer_1"
+      api_management_sku          = "Developer_1" # Can be upgraded to Standard or Premium
       storage_account_replication = "GRS"
-      enable_backups             = true
-      log_retention_days         = 90
+      enable_backups              = true
+      log_retention_days          = 90
     }
   }
 }
@@ -101,7 +101,27 @@ variable "tags" {
   description = "Common tags for all resources"
   type        = map(string)
   default = {
-    Project     = "Healthcare Application"
-    ManagedBy   = "Terraform"
+    Project   = "Healthcare Application"
+    ManagedBy = "Terraform"
   }
+}
+
+# VPN Gateway configuration
+variable "vpn_client_address_space" {
+  description = "Address space for VPN clients (point-to-site)"
+  type        = list(string)
+  default     = ["192.168.0.0/24"]
+}
+
+variable "enable_point_to_site_vpn" {
+  description = "Enable point-to-site VPN for client connections"
+  type        = bool
+  default     = false
+}
+
+variable "vpn_root_certificate" {
+  description = "Root certificate data for point-to-site VPN authentication"
+  type        = string
+  default     = null
+  sensitive   = true
 }
