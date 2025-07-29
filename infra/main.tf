@@ -65,16 +65,6 @@ resource "azurerm_resource_group" "healthcare_rg" {
   tags     = local.common_tags
 }
 
-# Service Plan per environment
-resource "azurerm_service_plan" "healthcare_plan" {
-  name                = var.environment == "prod" ? "healthcare-plan-${random_id.suffix.hex}" : "${local.name_prefix}-plan-${random_id.suffix.hex}"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  location            = azurerm_resource_group.healthcare_rg.location
-  os_type             = "Linux"
-  sku_name            = "Y1"
-  tags                = local.common_tags
-}
-
 # Storage Account per environment
 resource "azurerm_storage_account" "healthcare_storage" {
   name                     = var.environment == "prod" ? "healthcarestorefv0vlbg2" : "${var.project_name}${var.environment}${random_id.suffix.hex}"

@@ -292,7 +292,7 @@ jobs:
           
           # Get outputs with error handling
           STORAGE_ACCOUNT_NAME=$(terraform output -raw storage_account_name 2>/dev/null || echo "")
-          CONTAINER_NAME=$(terraform output -raw container_name 2>/dev/null || echo "")
+          CONTAINER_NAME=$(terraform output -raw storage_container_name 2>/dev/null || echo "")
           API_GATEWAY_URL=$(terraform output -raw api_management_gateway_url 2>/dev/null || echo "")
           
           echo "🔍 Debug - Storage Account Name: '$STORAGE_ACCOUNT_NAME'"
