@@ -272,13 +272,19 @@ jobs:
           ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
           ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
+      - name: Terraform Plan (Pre-Apply)
+        run: |
+          echo "🎯 Running final Terraform plan before apply..."
+          terraform plan -no-color -input=false
+
       - name: Terraform Apply
         run: |
           echo "🚀 Applying Terraform configuration..."
           echo "ℹ️  Terraform will create all infrastructure with clean state"
           
-          # Apply with error handling
-          if terraform apply -auto-approve -input=false; then
+          # Apply with detailed error handling
+          echo "🔍 Starting Terraform apply with verbose output..."
+          if terraform apply -auto-approve -input=false -no-color; then
             echo "✅ Terraform apply completed successfully!"
             
             # Verify resources were created
@@ -286,17 +292,35 @@ jobs:
             terraform state list || echo "Warning: Could not list state"
             
           else
-            echo "❌ Terraform apply failed!"
-            echo "🔍 Checking what went wrong..."
+            APPLY_EXIT_CODE=$?
+            echo "❌ Terraform apply failed with exit code: $APPLY_EXIT_CODE"
+            echo ""
+            echo "🔍 Investigating the failure..."
             
-            # Show any resources that might have been partially created
+            # Check if it's an authentication issue
+            echo "🔍 Testing Azure CLI authentication..."
+            az account show --output table || echo "Azure CLI authentication may have failed"
+            
+            # Check if it's a provider issue
+            echo "🔍 Terraform version and providers..."
+            terraform version
+            
+            # Show any partial state that might exist
+            echo "🔍 Checking for any partial state..."
             terraform state list || echo "No state file found"
             
-            # Try to get more details
-            echo "🔍 Last terraform output:"
-            terraform show -no-color || echo "Could not show terraform state"
+            # Try to get more specific error information
+            echo "🔍 Last terraform plan to see what would be created..."
+            terraform plan -no-color || echo "Plan also failed"
             
-            exit 1
+            echo ""
+            echo "💡 Common causes:"
+            echo "   - Azure service principal permissions"
+            echo "   - Resource naming conflicts"
+            echo "   - Azure region capacity limits"
+            echo "   - Network/connectivity issues"
+            
+            exit $APPLY_EXIT_CODE
           fi
         env:
           ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}

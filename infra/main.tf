@@ -39,7 +39,7 @@ locals {
 resource "random_id" "suffix" {
   byte_length = 6
   keepers = var.environment == "prod" ? {
-    environment    = "dev"  # Keep existing prod values to avoid recreation
+    environment    = "prod"  # Fixed: was incorrectly set to "dev"
     resource_group = "healthcare-content-rg"
   } : {
     environment    = var.environment
@@ -50,7 +50,7 @@ resource "random_id" "suffix" {
 resource "random_id" "apim_suffix" {
   byte_length = 4
   keepers = var.environment == "prod" ? {
-    environment    = "dev"  # Keep existing prod values to avoid recreation
+    environment    = "prod"  # Fixed: was incorrectly set to "dev"
     resource_group = "healthcare-content-rg"
   } : {
     environment    = var.environment
