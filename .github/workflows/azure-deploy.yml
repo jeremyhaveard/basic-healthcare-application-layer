@@ -250,6 +250,55 @@ jobs:
           if [ "$RG_EXISTS" = "true" ]; then
             echo "⚠️ Resource group exists - ensuring Terraform can manage it cleanly..."
             
+            # Check for specific API Management conflicts (both in RG and subscription-wide)
+            echo "🔍 Checking for existing API Management resources..."
+            
+            # Check in resource group first
+            APIM_LIST=$(az apim list --resource-group healthcare-content-rg --query "[].name" -o tsv 2>/dev/null || echo "")
+            if [ -n "$APIM_LIST" ]; then
+              echo "🔧 Found existing API Management resources in RG: $APIM_LIST"
+              for apim_name in $APIM_LIST; do
+                echo "   Deleting API Management: $apim_name"
+                az apim delete --name "$apim_name" --resource-group healthcare-content-rg --yes --no-wait || true
+              done
+            fi
+            
+            # Also check for healthcare-api-* resources subscription-wide that might conflict
+            echo "🔍 Checking for healthcare-api-* resources subscription-wide..."
+            GLOBAL_APIM_LIST=$(az apim list --query "[?starts_with(name, 'healthcare-api-')].{name:name,rg:resourceGroup}" -o tsv 2>/dev/null || echo "")
+            if [ -n "$GLOBAL_APIM_LIST" ]; then
+              echo "🔧 Found conflicting API Management resources globally:"
+              echo "$GLOBAL_APIM_LIST"
+              
+              echo "$GLOBAL_APIM_LIST" | while IFS=$'\t' read -r apim_name apim_rg; do
+                if [ -n "$apim_name" ] && [ -n "$apim_rg" ]; then
+                  echo "   Deleting global conflicting API Management: $apim_name in $apim_rg"
+                  az apim delete --name "$apim_name" --resource-group "$apim_rg" --yes --no-wait || true
+                fi
+              done
+            fi
+            
+            # Wait for API Management deletions to complete (they take a while)
+            if [ -n "$APIM_LIST" ] || [ -n "$GLOBAL_APIM_LIST" ]; then
+              echo "⏳ Waiting for API Management deletions to complete..."
+              sleep 60
+              
+              # Check if any are still being deleted
+              for i in {1..15}; do
+                REMAINING_APIM=$(az apim list --query "[?starts_with(name, 'healthcare-api-')].name" -o tsv 2>/dev/null || echo "")
+                if [ -z "$REMAINING_APIM" ]; then
+                  echo "✅ All API Management resources deleted"
+                  break
+                else
+                  echo "⏳ Still deleting API Management resources, waiting 30 seconds... (attempt $i/15)"
+                  echo "   Remaining: $REMAINING_APIM"
+                  sleep 30
+                fi
+              done
+            else
+              echo "✅ No API Management conflicts found"
+            fi
+            
             # Check if this will cause Terraform conflicts
             PLAN_OUTPUT=$(terraform plan -no-color -input=false 2>&1 || echo "PLAN_FAILED")
             if echo "$PLAN_OUTPUT" | grep -q "already exists - to be managed via Terraform this resource needs to be imported"; then
