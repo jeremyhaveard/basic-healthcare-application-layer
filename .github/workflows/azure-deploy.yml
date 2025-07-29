@@ -330,16 +330,54 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Cache Python dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('function_app/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Install Dependencies
+        env:
+          # Environment variables to help with compilation issues
+          GRPC_PYTHON_BUILD_SYSTEM_OPENSSL: 1
+          GRPC_PYTHON_BUILD_SYSTEM_ZLIB: 1
+          PIP_NO_BUILD_ISOLATION: 1
         run: |
           echo "📦 Installing Python dependencies..."
           cd function_app
-          pip install -r requirements.txt
+          
+          # Update pip to latest version
+          python -m pip install --upgrade pip setuptools wheel
+          
+          # Try optimized installation first
+          echo "🎯 Installing with optimized settings for Azure Functions..."
+          if pip install \
+            --only-binary=all \
+            --prefer-binary \
+            --no-compile \
+            --disable-pip-version-check \
+            -r requirements.txt; then
+            echo "✅ Dependencies installed successfully with optimized settings!"
+          else
+            echo "⚠️ Optimized installation failed, trying fallback method..."
+            
+            # Fallback: Install without strict binary requirements
+            echo "🔄 Installing with fallback method..."
+            pip install \
+              --prefer-binary \
+              --no-compile \
+              --disable-pip-version-check \
+              -r requirements.txt
+            
+            echo "✅ Dependencies installed with fallback method!"
+          fi
 
       - name: Deploy Function App
         run: |
