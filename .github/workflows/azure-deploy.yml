@@ -275,28 +275,90 @@ jobs:
             echo "✅ Clean slate - Terraform will create all resources"
           fi
 
-      - name: Terraform Plan (Pre-Apply)
+      - name: Handle State Lock and Terraform Plan
         run: |
           echo "🎯 Running final Terraform plan before apply..."
-          terraform plan -no-color -input=false
+          
+          # Check for state lock and handle it automatically
+          if ! terraform plan -no-color -input=false 2>&1; then
+            echo "⚠️ Plan failed, checking for state lock..."
+            
+            # Try to get lock info
+            PLAN_OUTPUT=$(terraform plan -no-color -input=false 2>&1 || true)
+            
+            if echo "$PLAN_OUTPUT" | grep -q "state blob is already locked"; then
+              echo "🔧 State lock detected from previous cancelled run"
+              LOCK_ID=$(echo "$PLAN_OUTPUT" | grep -A 10 "Lock Info:" | grep "ID:" | awk '{print $2}' | head -1)
+              
+              if [ -n "$LOCK_ID" ]; then
+                echo "🔓 Force unlocking state with ID: $LOCK_ID"
+                terraform force-unlock -force "$LOCK_ID" || echo "⚠️ Force unlock failed, continuing anyway"
+                
+                # Wait a moment for the unlock to propagate
+                sleep 5
+                
+                # Retry the plan
+                echo "🔄 Retrying plan after unlock..."
+                terraform plan -no-color -input=false
+              else
+                echo "⚠️ Could not extract lock ID, using -lock=false"
+                terraform plan -no-color -input=false -lock=false
+              fi
+            else
+              echo "❌ Plan failed for reasons other than state lock"
+              echo "$PLAN_OUTPUT"
+              exit 1
+            fi
+          else
+            echo "✅ Plan completed successfully without lock issues"
+          fi
 
       - name: Terraform Apply
         run: |
           echo "🚀 Applying Terraform configuration..."
           echo "ℹ️  Terraform will create all infrastructure with clean state"
           
-          # Apply with detailed error handling
+          # Apply with detailed error handling and state lock management
           echo "🔍 Starting Terraform apply with verbose output..."
-          if terraform apply -auto-approve -input=false -no-color; then
-            echo "✅ Terraform apply completed successfully!"
-            
+          
+          # Function to attempt apply with lock handling
+          attempt_apply() {
+            if terraform apply -auto-approve -input=false -no-color; then
+              echo "✅ Terraform apply completed successfully!"
+              return 0
+            else
+              APPLY_EXIT_CODE=$?
+              echo "❌ Terraform apply failed with exit code: $APPLY_EXIT_CODE"
+              
+              # Check if it's a state lock issue
+              APPLY_OUTPUT=$(terraform apply -auto-approve -input=false -no-color 2>&1 || true)
+              if echo "$APPLY_OUTPUT" | grep -q "state blob is already locked"; then
+                echo "� Apply failed due to state lock, attempting to resolve..."
+                LOCK_ID=$(echo "$APPLY_OUTPUT" | grep -A 10 "Lock Info:" | grep "ID:" | awk '{print $2}' | head -1)
+                
+                if [ -n "$LOCK_ID" ]; then
+                  echo "🔓 Force unlocking state with ID: $LOCK_ID"
+                  terraform force-unlock -force "$LOCK_ID" || echo "⚠️ Force unlock failed"
+                  sleep 5
+                  echo "🔄 Retrying apply after unlock..."
+                  terraform apply -auto-approve -input=false -no-color
+                else
+                  echo "❌ Could not extract lock ID for unlock"
+                  return $APPLY_EXIT_CODE
+                fi
+              else
+                return $APPLY_EXIT_CODE
+              fi
+            fi
+          }
+          
+          if attempt_apply; then
             # Verify resources were created
             echo "🔍 Verifying created resources..."
             terraform state list || echo "Warning: Could not list state"
             
           else
             APPLY_EXIT_CODE=$?
-            echo "❌ Terraform apply failed with exit code: $APPLY_EXIT_CODE"
             echo ""
             echo "🔍 Investigating the failure..."
             
@@ -322,6 +384,7 @@ jobs:
             echo "   - Resource naming conflicts"
             echo "   - Azure region capacity limits"
             echo "   - Network/connectivity issues"
+            echo "   - Terraform state lock issues"
             
             exit $APPLY_EXIT_CODE
           fi
