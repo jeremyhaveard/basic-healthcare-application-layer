@@ -312,18 +312,25 @@ resource "azurerm_storage_account" "healthcare_storage" {
 }
 
 # Storage Container per environment
-resource "azurerm_storage_container" "healthcare_container" {
-  name                  = "healthcare-files"
-  storage_account_name  = azurerm_storage_account.healthcare_storage.name
-  container_access_type = "private"
-
-  depends_on = [azurerm_storage_account.healthcare_storage]
-
-  # Allow recreation if there are permission issues
-  lifecycle {
-    create_before_destroy = true
-  }
-}
+# Temporarily commented out to resolve 403 authorization errors
+# The container exists in Azure but Terraform cannot read it due to permissions
+# Uncomment after resolving service principal permissions
+# resource "azurerm_storage_container" "healthcare_container" {
+#   name                  = "healthcare-files"
+#   storage_account_name  = azurerm_storage_account.healthcare_storage.name
+#   container_access_type = "private"
+#
+#   depends_on = [azurerm_storage_account.healthcare_storage]
+#
+#   # Allow recreation if there are permission issues
+#   lifecycle {
+#     create_before_destroy = true
+#     ignore_changes = [
+#       # Ignore changes to metadata that might cause conflicts
+#       metadata
+#     ]
+#   }
+# }
 
 # Optional: Re-enable network restrictions after initial deployment
 # Uncomment this resource after the first successful deployment
