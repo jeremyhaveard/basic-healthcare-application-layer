@@ -104,62 +104,6 @@ resource "azurerm_storage_container" "healthcare_container" {
   container_access_type = "private"
 }
 
-# Service Plan for Function App
-resource "azurerm_service_plan" "healthcare_plan" {
-  name                = var.environment == "prod" ? "healthcare-plan-${random_id.suffix.hex}" : "${local.name_prefix}-plan-${random_id.suffix.hex}"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  location            = azurerm_resource_group.healthcare_rg.location
-  os_type             = "Linux"
-  sku_name            = "Y1"  # Consumption plan
-  tags                = local.common_tags
-}
-
-# Function App with minimal settings
-resource "azurerm_linux_function_app" "healthcare_function" {
-  name                = var.environment == "prod" ? "healthcare-func-${random_id.suffix.hex}" : "${local.name_prefix}-func-${random_id.suffix.hex}"
-  resource_group_name = azurerm_resource_group.healthcare_rg.name
-  location            = azurerm_resource_group.healthcare_rg.location
-  service_plan_id     = azurerm_service_plan.healthcare_plan.id
-
-  storage_account_name       = azurerm_storage_account.healthcare_storage.name
-  storage_account_access_key = azurerm_storage_account.healthcare_storage.primary_access_key
-
-  site_config {
-    application_stack {
-      python_version = "3.11"  # Latest stable Python version for Azure Functions
-    }
-    
-    # Enable CORS for testing
-    cors {
-      allowed_origins = ["*"]
-    }
-    
-    # Ensure proper initialization
-    use_32_bit_worker        = false
-    always_on                = false  # Not available for consumption plan
-    ftps_state              = "Disabled"
-  }
-
-  # Minimal app settings for Azure Functions v4
-  app_settings = {
-    "FUNCTIONS_EXTENSION_VERSION"                = "~4"
-    "FUNCTIONS_WORKER_RUNTIME"                   = "python"
-    "AzureWebJobsStorage"                        = azurerm_storage_account.healthcare_storage.primary_connection_string
-    "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING"  = azurerm_storage_account.healthcare_storage.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                       = "healthcare-func-content"
-    "APPINSIGHTS_INSTRUMENTATIONKEY"             = ""  # Optional: add Application Insights later
-  }
-
-  # Ensure Function App is created after storage
-  depends_on = [
-    azurerm_storage_account.healthcare_storage,
-    azurerm_service_plan.healthcare_plan
-  ]
-
-  tags = local.common_tags
-}
-
-
 # API Management per environment
 resource "azurerm_api_management" "healthcare_apim" {
   name                = var.environment == "prod" ? "healthcare-api-${random_id.apim_suffix.hex}" : "${local.name_prefix}-api-${random_id.apim_suffix.hex}"
