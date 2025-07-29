@@ -6,10 +6,6 @@
 *.tfvars
 .terraform.lock.hcl
 
-# Azure Function deployment artifacts
-function_app.zip
-*.zip
-
 # Python files
 __pycache__/
 *.py[cod]
@@ -52,11 +48,6 @@ venv.bak/
 # OS files
 .DS_Store
 .DS_Store?
-
-# Deployment artifacts - DO NOT CHECK IN
-*.zip
-function_app.zip
-function_app_v2.zip
 ._*
 .Spotlight-V100
 .Trashes
@@ -69,7 +60,7 @@ Thumbs.db
 # Azure CLI
 .azure/
 
-# Secrets and credentials (additional protection)
+# Secrets and credentials
 *.pem
 *.key
 *.p12
@@ -80,17 +71,12 @@ secrets.yaml
 secrets.yml
 .secrets/
 credentials.json
-appsettings.local.json
-local.settings.json
 
 # Environment files with secrets
 .env.local
 .env.development
 .env.production
 .env.secret
-
-# Azure Function local settings
-local.settings.json
 
 # SSH keys
 id_rsa
